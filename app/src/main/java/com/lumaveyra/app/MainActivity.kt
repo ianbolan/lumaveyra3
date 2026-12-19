@@ -57,7 +57,9 @@ private val eyePalettes = listOf(
     "Dark brown" to Color(0xFF4A2B1A), "Brown" to Color(0xFF795238),
     "Light brown" to Color(0xFFAD8050), "Hazel" to Color(0xFF9A8B45),
     "Green" to Color(0xFF4E8665), "Blue" to Color(0xFF568BB9),
-    "Grey" to Color(0xFF8799A8), "Amber" to Color(0xFFC58A32)
+    "Grey" to Color(0xFF8799A8), "Amber" to Color(0xFFC58A32),
+    "Violet" to Color(0xFF8B72C8), "Turquoise" to Color(0xFF25AFA5),
+    "Deep blue" to Color(0xFF345FAD), "Rose" to Color(0xFFC56D91)
 )
 
 private data class AssessmentQuestion(val title: String, val options: List<String>)
