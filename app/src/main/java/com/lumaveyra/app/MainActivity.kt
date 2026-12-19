@@ -2,6 +2,7 @@ package com.lumaveyra.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -28,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -98,9 +101,11 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
+    var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
 
+    CompositionLocalProvider(LocalDensity provides LocalDensity.current.copy(fontScale = (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -158,6 +163,28 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     Switch(settings.motion, { settings = settings.copy(motion = it) })
                 }
                 PreviewPanel(settings)
+                Button(onClick = {
+                    val targetScale = (settings.text / 18f).coerceIn(0.8f, 1.8f)
+                    if (Settings.System.canWrite(context)) {
+                        val applied = Settings.System.putFloat(
+                            context.contentResolver,
+                            Settings.System.FONT_SCALE,
+                            targetScale
+                        )
+                        androidApplyStatus = if (applied) {
+                            "Android font-size setting updated to ${"%.2f".format(targetScale)}×. Some apps may not follow the system font setting."
+                        } else {
+                            "Android did not accept the font-size change. Check your phone's Display settings."
+                        }
+                    } else {
+                        androidApplyStatus = "Allow Lumaveyra to modify system settings on the next screen, then return and tap Apply again."
+                        context.startActivity(
+                            Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}"))
+                        )
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Apply text size to Android") }
+                Text(androidApplyStatus, color = ink, style = MaterialTheme.typography.bodySmall)
+                Text("This requests Android's supported system font-size setting. Some apps may ignore it; it cannot force every app to resize.", style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
                 OutlinedButton(onClick = { settings = VisionSettings() }, modifier = Modifier.fillMaxWidth()) { Text("Reset adjustments") }
             }
 
@@ -226,6 +253,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
             Text("Beta test build • Settings and profile are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             Spacer(Modifier.height(18.dp))
         }
+    }
     }
 }
 
