@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,16 +40,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ink = Color(0xFF24344F)
-private val blue = Color(0xFF3157A4)
-private val pale = Color(0xFFF3F6FC)
+private val ink = Color(0xFF17243B)
+private val blue = Color(0xFF16B8B0)
+private val pale = Color(0xFFF3F7FA)
+private val midnight = Color(0xFF101B30)
+private val eyePalettes = listOf(
+    "Dark brown" to Color(0xFF4A2B1A), "Brown" to Color(0xFF795238),
+    "Light brown" to Color(0xFFAD8050), "Hazel" to Color(0xFF9A8B45),
+    "Green" to Color(0xFF4E8665), "Blue" to Color(0xFF568BB9),
+    "Grey" to Color(0xFF8799A8), "Amber" to Color(0xFFC58A32)
+)
 
 private data class AssessmentQuestion(val title: String, val options: List<String>)
 private val questions = listOf(
@@ -102,20 +112,46 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
+    var selectedEyePalette by remember { mutableIntStateOf(prefs.getInt("eye_palette", 1).coerceIn(0, eyePalettes.lastIndex)) }
+    val accent = eyePalettes[selectedEyePalette].second
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
 
-    CompositionLocalProvider(LocalDensity provides LocalDensity.current.copy(fontScale = (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("LUMAVEYRA", color = blue, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-            Text("Your Screen. Your Vision. Your Way.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink)
-            Text("A personal accessibility toolkit — beta 0.4.0", color = Color.DarkGray)
+            Card(colors = CardDefaults.cardColors(containerColor = midnight), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    androidx.compose.foundation.Image(painter = painterResource(id = R.drawable.ic_lumaveyra_logo), contentDescription = "Lumaveyra eye logo", modifier = Modifier.height(66.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("LUMAVEYRA", color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                        Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFDCE8F5), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("BUILD 9  •  0.5.0 BETA", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    }
+                }
+            }
+            SectionCard("1. Your eye-colour theme", "Choose a natural eye-colour palette. This changes Lumaveyra's accent colour; it does not identify or diagnose eye colour.") {
+                Text("Selected palette: ${eyePalettes[selectedEyePalette].first}", color = ink, fontWeight = FontWeight.SemiBold)
+                eyePalettes.forEachIndexed { index, item ->
+                    if (index % 2 == 0) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(index, (index + 1).coerceAtMost(eyePalettes.lastIndex)).distinct().forEach { paletteIndex ->
+                                OutlinedButton(onClick = {
+                                    selectedEyePalette = paletteIndex
+                                    prefs.edit().putInt("eye_palette", paletteIndex).apply()
+                                }, modifier = Modifier.weight(1f), border = BorderStroke(if (selectedEyePalette == paletteIndex) 2.dp else 1.dp, eyePalettes[paletteIndex].second)) {
+                                    Text("●  ${eyePalettes[paletteIndex].first}", color = eyePalettes[paletteIndex].second)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
-            SectionCard("1. Your vision assessment", "Answer eight questions. Your answers create a practical starting profile; you can change everything afterwards.") {
+            SectionCard("2. Your vision assessment", "Answer eight questions. Your answers create a practical starting profile; you can change everything afterwards.") {
                 if (showAssessment) {
                     Text("Question ${questionIndex + 1} of ${questions.size}", color = blue, fontWeight = FontWeight.Bold)
                     Text(questions[questionIndex].title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -149,7 +185,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("2. Live adjustment studio", "These controls immediately change the example below. They change Lumaveyra’s own screens, not every other app on Android.") {
+            SectionCard("3. Live adjustment studio", "These controls immediately change the example below. They change Lumaveyra’s own screens, not every other app on Android.") {
                 Text("Text size: ${settings.text} sp")
                 Slider(settings.text.toFloat(), { settings = settings.copy(text = it.toInt()) }, valueRange = 14f..30f)
                 Text("Line and content spacing: ${settings.spacing}")
@@ -188,7 +224,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 OutlinedButton(onClick = { settings = VisionSettings() }, modifier = Modifier.fillMaxWidth()) { Text("Reset adjustments") }
             }
 
-            SectionCard("3. Personal profiles", "Save your current settings under a name. The saved profile remains on this device.") {
+            SectionCard("4. Personal profiles", "Save your current settings under a name. The saved profile remains on this device.") {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     if (profileName.isNotBlank()) {
@@ -213,7 +249,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("4. Lumaveyra Guide", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
+            SectionCard("5. Lumaveyra Guide", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
                 Text("AI connection: Offline guidance available", color = blue, fontWeight = FontWeight.Bold)
                 OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
@@ -225,7 +261,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text(aiReply, color = ink)
             }
 
-            SectionCard("5. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
+            SectionCard("6. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
                 Text("Last detected app: $lastApp", color = ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("I want to enable the Android service", Modifier.weight(1f))
@@ -241,7 +277,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
             }
 
-            SectionCard("6. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
+            SectionCard("7. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
                 Text("• Complete the assessment and retake it with different answers.")
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
@@ -249,7 +285,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("• Try the guide with questions about text size, glare, contrast and spacing.")
                 Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
             }
-            Text("Lumanate Your Vision.", color = blue, fontWeight = FontWeight.Bold)
+            Text("Lumanate Your Vision.", color = accent, fontWeight = FontWeight.Bold)
             Text("Beta test build • Settings and profile are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             Spacer(Modifier.height(18.dp))
         }
@@ -259,9 +295,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 @Composable
 private fun SectionCard(title: String, description: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = ink)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = blue)
             Text(description, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
             content()
         }
