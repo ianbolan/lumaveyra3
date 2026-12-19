@@ -72,12 +72,12 @@ private val questions = listOf(
     AssessmentQuestion("What would you most like Lumaveyra to improve?", listOf("Reading comfort", "Clarity and contrast", "Focus and less clutter", "A bit of everything"))
 )
 
-private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false) {
-    fun encode() = "$text,$spacing,$contrast,$warmth,$motion"
+private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0) {
+    fun encode() = "$text,$spacing,$contrast,$warmth,$motion,$definition,$tracking"
     companion object {
         fun decode(raw: String?): VisionSettings = try {
             val p = raw!!.split(",")
-            VisionSettings(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean())
+            VisionSettings(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean(), p.getOrNull(5)?.toInt() ?: 1, p.getOrNull(6)?.toInt() ?: 0)
         } catch (_: Exception) { VisionSettings() }
     }
 }
@@ -106,6 +106,13 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var assessmentDone by rememberSaveable { mutableStateOf(prefs.getBoolean("assessment_done", false)) }
     var recommendation by remember { mutableStateOf(prefs.getString("recommendation", "Complete the assessment to receive a starting recommendation.") ?: "") }
     var profileName by rememberSaveable { mutableStateOf("") }
+    var rightSph by rememberSaveable { mutableStateOf(prefs.getString("rx_right_sph", "") ?: "") }
+    var rightCyl by rememberSaveable { mutableStateOf(prefs.getString("rx_right_cyl", "") ?: "") }
+    var rightAxis by rememberSaveable { mutableStateOf(prefs.getString("rx_right_axis", "") ?: "") }
+    var leftSph by rememberSaveable { mutableStateOf(prefs.getString("rx_left_sph", "") ?: "") }
+    var leftCyl by rememberSaveable { mutableStateOf(prefs.getString("rx_left_cyl", "") ?: "") }
+    var leftAxis by rememberSaveable { mutableStateOf(prefs.getString("rx_left_axis", "") ?: "") }
+    var nearAdd by rememberSaveable { mutableStateOf(prefs.getString("rx_add", "") ?: "") }
     var savedProfile by remember { mutableStateOf(prefs.getString("custom_profile", null)) }
     var aiQuestion by rememberSaveable { mutableStateOf("") }
     var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
@@ -185,13 +192,34 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("3. Live adjustment studio", "These controls immediately change the example below. They change Lumaveyra’s own screens, not every other app on Android.") {
+            SectionCard("3. Your prescription profile", "Optionally enter the values from your current glasses prescription. These details are stored only on this device and are used as profile information, not to calculate a medical correction.") {
+                Text("Right eye (OD)", fontWeight = FontWeight.Bold, color = ink)
+                OutlinedTextField(rightSph, { rightSph = it }, label = { Text("SPH – sphere") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(rightCyl, { rightCyl = it }, label = { Text("CYL – cylinder") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(rightAxis, { rightAxis = it }, label = { Text("AXIS – degrees") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Left eye (OS)", fontWeight = FontWeight.Bold, color = ink)
+                OutlinedTextField(leftSph, { leftSph = it }, label = { Text("SPH – sphere") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(leftCyl, { leftCyl = it }, label = { Text("CYL – cylinder") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(leftAxis, { leftAxis = it }, label = { Text("AXIS – degrees") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(nearAdd, { nearAdd = it }, label = { Text("ADD – near addition (if prescribed)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Button(onClick = {
+                    prefs.edit().putString("rx_right_sph", rightSph).putString("rx_right_cyl", rightCyl).putString("rx_right_axis", rightAxis)
+                        .putString("rx_left_sph", leftSph).putString("rx_left_cyl", leftCyl).putString("rx_left_axis", leftAxis).putString("rx_add", nearAdd).apply()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Save prescription profile") }
+                Text("Prescription values are optional. Keep wearing your prescribed glasses or contact lenses. Lumaveyra does not convert these numbers into an eyesight correction or replace an eye examination.", style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+            }
+
+            SectionCard("4. Live adjustment studio", "These controls immediately change the example below. They change Lumaveyra’s own screens, not every other app on Android.") {
                 Text("Text size: ${settings.text} sp")
                 Slider(settings.text.toFloat(), { settings = settings.copy(text = it.toInt()) }, valueRange = 14f..30f)
                 Text("Line and content spacing: ${settings.spacing}")
                 Slider(settings.spacing.toFloat(), { settings = settings.copy(spacing = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Contrast: ${listOf("Soft", "Standard", "Strong", "Maximum")[settings.contrast]}")
                 Slider(settings.contrast.toFloat(), { settings = settings.copy(contrast = it.toInt()) }, valueRange = 0f..3f, steps = 2)
+                Text("Text definition: ${listOf("Soft", "Balanced", "Crisp", "Bold edges")[settings.definition]}")
+                Slider(settings.definition.toFloat(), { settings = settings.copy(definition = it.toInt()) }, valueRange = 0f..3f, steps = 2)
+                Text("Letter spacing: ${settings.tracking}")
+                Slider(settings.tracking.toFloat(), { settings = settings.copy(tracking = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Warmth: ${settings.warmth}%")
                 Slider(settings.warmth.toFloat(), { settings = settings.copy(warmth = it.toInt()) }, valueRange = 0f..100f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +252,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 OutlinedButton(onClick = { settings = VisionSettings() }, modifier = Modifier.fillMaxWidth()) { Text("Reset adjustments") }
             }
 
-            SectionCard("4. Personal profiles", "Save your current settings under a name. The saved profile remains on this device.") {
+            SectionCard("5. Personal profiles", "Save your current settings under a name. The saved profile remains on this device.") {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     if (profileName.isNotBlank()) {
@@ -249,7 +277,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("5. Lumaveyra Guide", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
+            SectionCard("6. Lumaveyra Guide", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
                 Text("AI connection: Offline guidance available", color = blue, fontWeight = FontWeight.Bold)
                 OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
@@ -261,7 +289,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text(aiReply, color = ink)
             }
 
-            SectionCard("6. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
+            SectionCard("7. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
                 Text("Last detected app: $lastApp", color = ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("I want to enable the Android service", Modifier.weight(1f))
@@ -277,7 +305,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
             }
 
-            SectionCard("7. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
+            SectionCard("8. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
                 Text("• Complete the assessment and retake it with different answers.")
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
@@ -311,8 +339,8 @@ private fun PreviewPanel(s: VisionSettings) {
     Card(colors = CardDefaults.cardColors(containerColor = bg)) {
         Column(Modifier.padding((12 + s.spacing * 3).dp), verticalArrangement = Arrangement.spacedBy((4 + s.spacing * 3).dp)) {
             Text("Preview: reading sample", fontWeight = FontWeight.Bold, color = textColor)
-            Text("Your screen, your way.", fontSize = s.text.sp, fontWeight = FontWeight.Bold, color = textColor, lineHeight = (s.text + 8).sp)
-            Text("This sample changes as you adjust text size, spacing, contrast and warmth. Try the controls above and compare the result.", fontSize = (s.text - 2).sp, color = textColor, lineHeight = (s.text + 8 + s.spacing * 2).sp)
+            Text("Your screen, your way.", fontSize = s.text.sp, fontWeight = when (s.definition) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8).sp)
+            Text("This sample changes as you adjust text size, spacing, contrast, warmth, definition and letter spacing. Compare the character shapes at your normal viewing distance.", fontSize = (s.text - 2).sp, fontWeight = when (s.definition) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8 + s.spacing * 2).sp)
             Text(if (s.motion) "Reduced motion preview is selected." else "Standard motion preview.", color = textColor, fontSize = 12.sp)
         }
     }
