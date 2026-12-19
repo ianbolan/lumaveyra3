@@ -135,7 +135,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                             withStyle(SpanStyle(color = irisGrey)) { append("RA") }
                         }, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
                         Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFDCE8F5), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("BUILD 10  •  0.6.0 BETA", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("BUILD 11  •  0.8.0 BETA", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     }
                 }
             }
