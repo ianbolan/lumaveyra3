@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Lumaveyra</string>
+    <string name="accessibility_service_description">Allows Lumaveyra to detect when the active screen changes so it can offer accessibility support. It does not read screen text or collect personal content.</string>
+</resources>
