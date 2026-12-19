@@ -113,7 +113,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
         ) {
             Text("LUMAVEYRA", color = blue, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             Text("Your Screen. Your Vision. Your Way.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink)
-            Text("A personal accessibility toolkit — beta 0.2.0", color = Color.DarkGray)
+            Text("A personal accessibility toolkit — beta 0.4.0", color = Color.DarkGray)
 
             SectionCard("1. Your vision assessment", "Answer eight questions. Your answers create a practical starting profile; you can change everything afterwards.") {
                 if (showAssessment) {
@@ -235,7 +235,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     })
                 }
                 Button(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) { Text("Open Android accessibility settings") }
-                Text("In Android Settings, open Installed apps or Downloaded apps, select Lumaveyra, review the disclosure and switch the service on. Android will ask you to confirm. Return here afterwards.", style = MaterialTheme.typography.bodySmall)
+                Text("On Samsung phones, if Android says “Restricted setting”, first open Settings > Apps > Lumaveyra > three-dot menu > Allow restricted settings. Then return to Accessibility > Installed apps, select Lumaveyra and switch the service on. Android requires this confirmation for some sideloaded apps; Lumaveyra cannot bypass it. Return here afterwards and tap Refresh detected app.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
                     lastApp = prefs.getString("last_app", "Not detected yet") ?: "Not detected yet"
                 }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
