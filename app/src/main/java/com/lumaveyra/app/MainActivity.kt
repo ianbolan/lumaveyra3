@@ -1,5 +1,6 @@
 package com.lumaveyra.app
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -21,12 +22,18 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,114 +43,241 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val ink = Color(0xFF24344F)
+private val blue = Color(0xFF3157A4)
+private val pale = Color(0xFFF3F6FC)
+
+private data class AssessmentQuestion(val title: String, val options: List<String>)
+private val questions = listOf(
+    AssessmentQuestion("What is hardest when using your phone?", listOf("Reading small text", "Distinguishing colours", "Glare or brightness", "Too much information on screen")),
+    AssessmentQuestion("How does reading feel after a while?", listOf("My eyes feel tired", "I lose my place", "Text seems to blur", "Usually comfortable")),
+    AssessmentQuestion("Which text size feels best?", listOf("Standard", "A little larger", "Much larger")),
+    AssessmentQuestion("Which screen appearance helps most?", listOf("Soft, warm appearance", "Strong contrast", "Natural colours", "Not sure yet")),
+    AssessmentQuestion("What is most distracting?", listOf("Crowded layouts", "Animations and movement", "Low contrast", "Nothing in particular")),
+    AssessmentQuestion("How do you prefer information arranged?", listOf("More space between lines", "Compact, less scrolling", "Clear sections and headings")),
+    AssessmentQuestion("When is screen use most difficult?", listOf("Bright daylight", "Dim rooms or at night", "Long reading sessions", "It varies")),
+    AssessmentQuestion("What would you most like Lumaveyra to improve?", listOf("Reading comfort", "Clarity and contrast", "Focus and less clutter", "A bit of everything"))
+)
+
+private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false) {
+    fun encode() = "$text,$spacing,$contrast,$warmth,$motion"
+    companion object {
+        fun decode(raw: String?): VisionSettings = try {
+            val p = raw!!.split(",")
+            VisionSettings(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean())
+        } catch (_: Exception) { VisionSettings() }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                LumaveyraHome(
-                    onOpenAccessibility = {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    }
+                LumaveyraApp(
+                    context = this,
+                    onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 )
             }
         }
     }
 }
 
-private data class VisionProfile(
-    val title: String,
-    val summary: String,
-    val size: Int,
-    val contrast: Boolean,
-    val spacing: Int
-)
-
-private val profiles = listOf(
-    VisionProfile("Comfort", "A calmer, easier-reading layout.", 19, false, 1),
-    VisionProfile("Large & clear", "Larger text with stronger separation.", 22, true, 2),
-    VisionProfile("High contrast", "Sharper contrast for improved distinction.", 18, true, 1),
-    VisionProfile("Reduced clutter", "More breathing room between elements.", 18, false, 3)
-)
-
 @Composable
-private fun LumaveyraHome(onOpenAccessibility: () -> Unit) {
-    var selected by rememberSaveable { mutableStateOf(0) }
-    var preview by rememberSaveable { mutableStateOf(false) }
-    var assistantEnabled by rememberSaveable { mutableStateOf(false) }
-    val profile = profiles[selected]
+private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
+    val prefs = remember { context.getSharedPreferences("lumaveyra_beta", Context.MODE_PRIVATE) }
+    var settings by remember { mutableStateOf(VisionSettings.decode(prefs.getString("settings", null))) }
+    var lastApp by remember { mutableStateOf(prefs.getString("last_app", "Not detected yet") ?: "Not detected yet") }
+    var questionIndex by rememberSaveable { mutableIntStateOf(0) }
+    val answers = remember { mutableStateListOf<Int>() }
+    var assessmentDone by rememberSaveable { mutableStateOf(prefs.getBoolean("assessment_done", false)) }
+    var recommendation by remember { mutableStateOf(prefs.getString("recommendation", "Complete the assessment to receive a starting recommendation.") ?: "") }
+    var profileName by rememberSaveable { mutableStateOf("") }
+    var savedProfile by remember { mutableStateOf(prefs.getString("custom_profile", null)) }
+    var aiQuestion by rememberSaveable { mutableStateOf("") }
+    var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
+    var showAssessment by rememberSaveable { mutableStateOf(false) }
+    var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF5F7FB)) {
+    LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
+
+    Surface(Modifier.fillMaxSize(), color = pale) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("LUMAVEYRA", color = Color(0xFF3157A4), fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Text("Your Screen. Your Vision. Your Way.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Accessibility that adapts around you.", color = Color(0xFF526078))
+            Text("LUMAVEYRA", color = blue, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Text("Your Screen. Your Vision. Your Way.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink)
+            Text("A personal accessibility toolkit — beta 0.2.0", color = Color.DarkGray)
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your vision profile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Choose a starting point. You can preview each option before applying it.")
-                    profiles.forEachIndexed { index, item ->
+            SectionCard("1. Your vision assessment", "Answer eight questions. Your answers create a practical starting profile; you can change everything afterwards.") {
+                if (showAssessment) {
+                    Text("Question ${questionIndex + 1} of ${questions.size}", color = blue, fontWeight = FontWeight.Bold)
+                    Text(questions[questionIndex].title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    questions[questionIndex].options.forEachIndexed { index, option ->
                         OutlinedButton(
-                            onClick = { selected = index; preview = false },
+                            onClick = {
+                                if (answers.size > questionIndex) answers[questionIndex] = index else answers.add(index)
+                                if (questionIndex < questions.lastIndex) questionIndex++ else {
+                                    val result = buildRecommendation(answers.toList())
+                                    recommendation = result
+                                    prefs.edit().putString("recommendation", result).putBoolean("assessment_done", true).apply()
+                                    assessmentDone = true
+                                    showAssessment = false
+                                    questionIndex = 0
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, if (selected == index) Color(0xFF3157A4) else Color.LightGray)
-                        ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text((if (selected == index) "✓  " else "") + item.title, fontWeight = FontWeight.SemiBold)
-                                Text(item.summary, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                            }
-                        }
+                            border = BorderStroke(1.dp, if (answers.getOrNull(questionIndex) == index) blue else Color.LightGray)
+                        ) { Text(option, modifier = Modifier.fillMaxWidth()) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { preview = true }, modifier = Modifier.weight(1f)) { Text("Preview") }
-                        OutlinedButton(onClick = { preview = false }, modifier = Modifier.weight(1f)) { Text("Reset preview") }
+                        OutlinedButton(onClick = { if (questionIndex > 0) questionIndex-- else showAssessment = false }) { Text("Back") }
+                        OutlinedButton(onClick = { answers.clear(); questionIndex = 0; showAssessment = false }) { Text("Cancel") }
                     }
+                } else {
+                    Text(if (assessmentDone) "Assessment completed. You can repeat it at any time." else "Not completed yet.")
+                    Button(onClick = { answers.clear(); questionIndex = 0; showAssessment = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (assessmentDone) "Retake assessment" else "Start assessment")
+                    }
+                    Text(recommendation, color = ink)
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (preview) "Live preview — ${profile.title}" else "Example screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Make reading feel easier",
-                        fontSize = (if (preview) profile.size else 18).sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (preview && profile.contrast) Color.Black else Color(0xFF3157A4)
-                    )
-                    Text(
-                        "This sample shows how your chosen text size, contrast and spacing can change the reading experience.",
-                        fontSize = (if (preview) profile.size - 3 else 15).sp,
-                        lineHeight = (if (preview) profile.size + 8 else 22).sp,
-                        color = if (preview && profile.contrast) Color.Black else Color(0xFF526078)
-                    )
-                    Text("Spacing: ${if (preview) profile.spacing else 1}  •  Contrast: ${if (preview && profile.contrast) "High" else "Standard"}", style = MaterialTheme.typography.labelLarge)
+            SectionCard("2. Live adjustment studio", "These controls immediately change the example below. They change Lumaveyra’s own screens, not every other app on Android.") {
+                Text("Text size: ${settings.text} sp")
+                Slider(settings.text.toFloat(), { settings = settings.copy(text = it.toInt()) }, valueRange = 14f..30f)
+                Text("Line and content spacing: ${settings.spacing}")
+                Slider(settings.spacing.toFloat(), { settings = settings.copy(spacing = it.toInt()) }, valueRange = 0f..4f, steps = 3)
+                Text("Contrast: ${listOf("Soft", "Standard", "Strong", "Maximum")[settings.contrast]}")
+                Slider(settings.contrast.toFloat(), { settings = settings.copy(contrast = it.toInt()) }, valueRange = 0f..3f, steps = 2)
+                Text("Warmth: ${settings.warmth}%")
+                Slider(settings.warmth.toFloat(), { settings = settings.copy(warmth = it.toInt()) }, valueRange = 0f..100f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Reduce animation in Lumaveyra preview", Modifier.weight(1f))
+                    Switch(settings.motion, { settings = settings.copy(motion = it) })
+                }
+                PreviewPanel(settings)
+                OutlinedButton(onClick = { settings = VisionSettings() }, modifier = Modifier.fillMaxWidth()) { Text("Reset adjustments") }
+            }
+
+            SectionCard("3. Personal profiles", "Save your current settings under a name. The saved profile remains on this device.") {
+                OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Button(onClick = {
+                    if (profileName.isNotBlank()) {
+                        savedProfile = profileName.trim() + "|" + settings.encode()
+                        prefs.edit().putString("custom_profile", savedProfile).apply()
+                        profileName = ""
+                    }
+                }, modifier = Modifier.fillMaxWidth(), enabled = profileName.isNotBlank()) { Text("Save current profile") }
+                if (savedProfile != null) {
+                    val parts = savedProfile!!.split("|", limit = 2)
+                    Text("Saved: ${parts[0]}", fontWeight = FontWeight.Bold)
+                    Button(onClick = { settings = VisionSettings.decode(parts.getOrNull(1)) }, modifier = Modifier.fillMaxWidth()) { Text("Apply saved profile") }
+                    OutlinedButton(onClick = { savedProfile = null; prefs.edit().remove("custom_profile").apply() }, modifier = Modifier.fillMaxWidth()) { Text("Delete saved profile") }
+                } else Text("No custom profile saved yet.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { settings = VisionSettings(20, 2, 2, 20, false) }, modifier = Modifier.weight(1f)) { Text("Comfort") }
+                    OutlinedButton(onClick = { settings = VisionSettings(25, 3, 3, 0, false) }, modifier = Modifier.weight(1f)) { Text("Large & clear") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { settings = VisionSettings(18, 1, 3, 0, false) }, modifier = Modifier.weight(1f)) { Text("High contrast") }
+                    OutlinedButton(onClick = { settings = VisionSettings(18, 4, 1, 15, true) }, modifier = Modifier.weight(1f)) { Text("Reduced clutter") }
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Screen assistant", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Optional Android accessibility access lets Lumaveyra notice when you move between screens. This beta does not read screen text or send screen content anywhere.")
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Enable accessibility assistant", modifier = Modifier.weight(1f))
-                        Switch(checked = assistantEnabled, onCheckedChange = { assistantEnabled = it })
+            SectionCard("4. Lumaveyra Guide", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
+                Text("AI connection: Offline guidance available", color = blue, fontWeight = FontWeight.Bold)
+                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    if (aiQuestion.isNotBlank()) {
+                        aiReply = offlineAnswer(aiQuestion, settings, recommendation)
+                        aiQuestion = ""
                     }
-                    if (assistantEnabled) {
-                        Button(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Android accessibility settings")
-                        }
-                        Text("Find Lumaveyra in Installed apps/services and switch it on. Android will show its own confirmation.", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank()) { Text("Ask guide") }
+                Text(aiReply, color = ink)
             }
 
-            Text("Lumanate Your Vision.", color = Color(0xFF3157A4), fontWeight = FontWeight.SemiBold)
-            Text("Beta 0.1.0 • Your choices stay on this device.", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-            Spacer(Modifier.height(12.dp))
+            SectionCard("5. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
+                Text("Last detected app: $lastApp", color = ink)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("I want to enable the Android service", Modifier.weight(1f))
+                    Switch(assistantEnabled, {
+                        assistantEnabled = it
+                        prefs.edit().putBoolean("assistant_requested", it).apply()
+                    })
+                }
+                Button(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) { Text("Open Android accessibility settings") }
+                Text("In Android Settings, open Installed apps or Downloaded apps, select Lumaveyra, review the disclosure and switch the service on. Android will ask you to confirm. Return here afterwards.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    lastApp = prefs.getString("last_app", "Not detected yet") ?: "Not detected yet"
+                }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
+            }
+
+            SectionCard("6. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
+                Text("• Complete the assessment and retake it with different answers.")
+                Text("• Change every slider and confirm the preview visibly changes.")
+                Text("• Save a profile, change settings, then apply the saved profile.")
+                Text("• Enable the accessibility service and switch between apps; return and refresh.")
+                Text("• Try the guide with questions about text size, glare, contrast and spacing.")
+                Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
+            }
+            Text("Lumanate Your Vision.", color = blue, fontWeight = FontWeight.Bold)
+            Text("Beta test build • Settings and profile are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            Spacer(Modifier.height(18.dp))
         }
+    }
+}
+
+@Composable
+private fun SectionCard(title: String, description: String, content: @Composable () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = ink)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PreviewPanel(s: VisionSettings) {
+    val textColor = if (s.contrast >= 2) Color.Black else Color(0xFF42516A)
+    val bg = if (s.warmth > 50) Color(0xFFFFF1D8) else if (s.contrast == 3) Color.White else Color(0xFFF7F9FD)
+    Card(colors = CardDefaults.cardColors(containerColor = bg)) {
+        Column(Modifier.padding((12 + s.spacing * 3).dp), verticalArrangement = Arrangement.spacedBy((4 + s.spacing * 3).dp)) {
+            Text("Preview: reading sample", fontWeight = FontWeight.Bold, color = textColor)
+            Text("Your screen, your way.", fontSize = s.text.sp, fontWeight = FontWeight.Bold, color = textColor, lineHeight = (s.text + 8).sp)
+            Text("This sample changes as you adjust text size, spacing, contrast and warmth. Try the controls above and compare the result.", fontSize = (s.text - 2).sp, color = textColor, lineHeight = (s.text + 8 + s.spacing * 2).sp)
+            Text(if (s.motion) "Reduced motion preview is selected." else "Standard motion preview.", color = textColor, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun buildRecommendation(a: List<Int>): String {
+    if (a.size < questions.size) return "Complete all questions to create your recommendation."
+    val largeText = a[0] == 0 || a[2] > 0
+    val contrast = a[0] == 1 || a[3] == 1 || a[4] == 2
+    val spacing = a[0] == 3 || a[5] == 0 || a[4] == 0
+    val warmth = a[0] == 2 || a[3] == 0 || a[6] == 1
+    return buildString {
+        append("Your starting recommendation: ")
+        append(if (largeText) "increase text size; " else "keep text near standard size; ")
+        append(if (contrast) "try stronger contrast; " else "begin with standard contrast; ")
+        append(if (spacing) "add more line spacing; " else "keep moderate spacing; ")
+        append(if (warmth) "experiment with a warmer preview. " else "start with natural colours. ")
+        append("These are suggestions, not a diagnosis. Adjust them until they feel comfortable.")
+    }
+}
+
+private fun offlineAnswer(question: String, s: VisionSettings, recommendation: String): String {
+    val q = question.lowercase()
+    return when {
+        "text" in q || "small" in q || "read" in q -> "Try increasing text size gradually using the text-size slider, then check the preview at your normal viewing distance. Your current setting is ${s.text} sp. ${recommendation}"
+        "contrast" in q || "colour" in q || "color" in q -> "Try the contrast slider one step at a time. Stronger contrast can make edges clearer, but maximum contrast is not comfortable for everyone. Your current level is ${s.contrast}."
+        "glare" in q || "bright" in q || "night" in q || "warm" in q -> "The warmth control changes this app's preview only. It does not currently apply a system-wide colour filter or control your phone brightness. You can also test your Samsung Display and Eye comfort shield settings."
+        "space" in q || "spacing" in q || "crowd" in q || "clutter" in q -> "Increase spacing gradually and compare how much scrolling you need. Your current spacing level is ${s.spacing}. Saved profiles let you return to a setting you prefer."
+        "whatsapp" in q || "facebook" in q || "hubspot" in q || "other app" in q -> "Android does not let an ordinary app freely redesign every other app. This beta's accessibility service only detects the foreground app package; it does not read or alter its contents."
+        else -> "I can currently offer offline guidance about text size, contrast, glare, warmth, spacing and Android accessibility. Try asking about one of those areas. For personal settings, start with the assessment and adjust the live preview."
     }
 }
