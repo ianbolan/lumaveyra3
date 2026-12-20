@@ -18,7 +18,9 @@ android {
         applicationId = "com.lumaveyra.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
+        // GitHub Actions run numbers monotonically increase, so each CI APK can
+        // be installed as an update without manually managing versionCode.
+        versionCode = (providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()?.plus(1000) ?: 22)
         versionName = "1.2.1"
         buildConfigField("String", "VISION_AI_ENDPOINT", "\"$visionAiEndpoint\"")
     }
