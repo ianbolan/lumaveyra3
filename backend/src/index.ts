@@ -103,7 +103,7 @@ export default {
       return json({ error: "Request is too large." }, 413);
     }
 
-    let body: { question?: unknown; preferences?: unknown };
+    let body: { question?: unknown; preferences?: unknown; answers?: unknown };
     try {
       body = JSON.parse(raw) as { question?: unknown; preferences?: unknown };
     } catch {
