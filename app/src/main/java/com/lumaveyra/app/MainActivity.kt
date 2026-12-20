@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 private val ink = Color(0xFFEAF4FF)
 private val blue = Color(0xFF00D9FF)
@@ -121,7 +123,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var profileName by rememberSaveable { mutableStateOf("") }
     var savedProfile by remember { mutableStateOf(prefs.getString("custom_profile", null)) }
     var aiQuestion by rememberSaveable { mutableStateOf("") }
-    var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
+    var aiReply by remember { mutableStateOf(if (BuildConfig.AI_BASE_URL.isBlank()) "Offline guidance is ready. Connect the Cloudflare backend URL in the build configuration to enable live AI." else "LUMAVEYRA Guide is connected to the AI service. Ask about reading comfort, contrast, spacing or your display settings.") }
+    var aiBusy by remember { mutableStateOf(false) }
+    val aiScope = rememberCoroutineScope()
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var readerDraft by rememberSaveable { mutableStateOf("") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
@@ -380,15 +384,39 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("5. LUMAVEYRA GUIDE", "Personalised offline guidance is available. Genuine online AI is not connected in this release; scripted answers are not presented as live AI.") {
-                Text("GUIDANCE ENGINE  •  OFFLINE MODE", color = blue, fontWeight = FontWeight.Bold)
-                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
+            SectionCard("5. LUMAVEYRA GUIDE", "AI-powered reading-comfort guidance through the LUMAVEYRA Cloudflare backend, with offline fallback when the service is unavailable.") {
+                Text(
+                    if (BuildConfig.AI_BASE_URL.isBlank()) "GUIDANCE ENGINE  •  OFFLINE MODE"
+                    else if (aiBusy) "GUIDANCE ENGINE  •  CONNECTING"
+                    else "GUIDANCE ENGINE  •  CLOUDFLARE AI",
+                    color = blue,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Only your question and current LUMAVEYRA display preference values are sent. Screen contents and saved profiles are not uploaded.", color = ink, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth(), enabled = !aiBusy)
                 Button(onClick = {
-                    if (aiQuestion.isNotBlank()) {
-                        aiReply = offlineAnswer(aiQuestion, settings, recommendation)
+                    val question = aiQuestion.trim()
+                    if (question.isNotBlank()) {
                         aiQuestion = ""
+                        if (BuildConfig.AI_BASE_URL.isBlank()) {
+                            aiReply = offlineAnswer(question, settings, recommendation)
+                        } else {
+                            aiBusy = true
+                            aiReply = "Connecting to LUMAVEYRA AI…"
+                            aiScope.launch {
+                                try {
+                                    aiReply = AiClient.ask(BuildConfig.AI_BASE_URL, question, settings.encode())
+                                } catch (_: Exception) {
+                                    aiReply = "Live AI is temporarily unavailable. Your settings have not been changed.\n\nOffline guidance: " + offlineAnswer(question, settings, recommendation)
+                                } finally {
+                                    aiBusy = false
+                                }
+                            }
+                        }
                     }
-                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank()) { Text("Ask guide") }
+                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank() && !aiBusy) {
+                    Text(if (aiBusy) "Thinking…" else "Ask guide")
+                }
                 Text(aiReply, color = ink)
             }
 
