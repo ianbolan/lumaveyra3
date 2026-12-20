@@ -1,18 +1,76 @@
 package com.lumaveyra.app
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * LUMAVEYRA beta accessibility observer.
- * Inspects supported visible text nodes locally only. It never stores node text,
- * sends screen contents to the backend, or interacts with other apps.
+ * LUMAVEYRA privacy-first accessibility assistant.
+ * Visible text is counted locally only; its contents are never stored or uploaded.
+ * An optional non-interactive accessibility overlay applies a subtle colour tint.
  */
 class AccessibilityMonitorService : AccessibilityService() {
+    private var tintView: View? = null
+    private var windowManager: WindowManager? = null
+    private val prefs by lazy { getSharedPreferences("lumaveyra_beta", MODE_PRIVATE) }
+    private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "clarity_filter") updateTintOverlay()
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        prefs.registerOnSharedPreferenceChangeListener(preferenceListener)
+        updateTintOverlay()
+    }
+
+    private fun updateTintOverlay() {
+        val mode = prefs.getInt("clarity_filter", 0)
+        val tint = when (mode) {
+            1 -> 0x18FFD49A
+            2 -> 0x22FFB84D
+            3 -> 0x183A9DFF
+            4 -> 0x14777777
+            else -> 0
+        }
+        if (tint == 0) {
+            tintView?.let { view -> try { windowManager?.removeView(view) } catch (_: Exception) {} }
+            tintView = null
+            return
+        }
+        val existing = tintView
+        if (existing != null) {
+            existing.background = ColorDrawable(tint.toInt())
+            return
+        }
+        val view = View(this).apply {
+            background = ColorDrawable(tint.toInt())
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        try {
+            windowManager?.addView(view, params)
+            tintView = view
+        } catch (_: Exception) {
+            tintView = null
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
-        val prefs = getSharedPreferences("lumaveyra_beta", MODE_PRIVATE)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             prefs.edit().putString("last_app", pkg)
@@ -50,4 +108,11 @@ class AccessibilityMonitorService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        tintView?.let { view -> try { windowManager?.removeView(view) } catch (_: Exception) {} }
+        tintView = null
+        super.onDestroy()
+    }
 }
