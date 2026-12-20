@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -125,25 +126,18 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
         Column(
-            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF030914), Color(0xFF0B2540), Color(0xFF071321)))).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF030711), Color(0xFF17102D), Color(0xFF102B40), Color(0xFF071321)))).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1B31)), shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color(0x9900D9FF))) {
-                Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF123653), Color(0xFF071321), Color(0xFF10243B)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                        androidx.compose.foundation.Image(painter = painterResource(id = R.drawable.ic_lumaveyra_logo), contentDescription = "LUMAVEYRA smartphone, illuminated iris and focus logo", modifier = Modifier.height(88.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color(0xFFF4FAFF), fontWeight = FontWeight.Black)) { append("LUM") }
-                                withStyle(SpanStyle(color = Color(0xFF00D9FF), fontWeight = FontWeight.Black)) { append("A") }
-                                withStyle(SpanStyle(color = Color(0xFFF4FAFF), fontWeight = FontWeight.Black)) { append("VEYRA") }
-                            }, fontSize = 25.sp, letterSpacing = 3.2.sp)
-                            Text("V I S I O N   T E C H N O L O G Y", color = Color(0xFF00D9FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFEAF4FF), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Lumanate Your Vision.", color = irisAmber, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("BUILD 14  •  VERSION 1.1.0", color = Color(0xFF00D9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF173C57), Color(0xFF17112D), Color(0xFF10243B), Color(0xFF332719)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.foundation.Image(
+                        painter = painterResource(id = R.drawable.lumaveyra_vision_core),
+                        contentDescription = "Official LUMAVEYRA Vision Core company logo, original illuminated iris and wordmark",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(174.dp)
+                    )
+                    Text("BUILD 15  •  VERSION 1.1.1", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -421,10 +415,19 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 @Composable
 private fun SectionCard(title: String, description: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xCC0B1B31)), elevation = CardDefaults.cardElevation(defaultElevation = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0x8870DFFF))) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF102B45), Color(0xFF0A1728), Color(0xFF14243A)))).padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("◈  $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF65E8FF), letterSpacing = 0.7.sp)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFD0E2F4))
+    val sectionNumber = title.substringBefore(".").toIntOrNull() ?: 1
+    val accent = when (sectionNumber % 6) {
+        1 -> Color(0xFF62E8FF)
+        2 -> Color(0xFF63B8FF)
+        3 -> Color(0xFFB59BFF)
+        4 -> Color(0xFFFFC36B)
+        5 -> Color(0xFF70E6B2)
+        else -> Color(0xFFFF8FCB)
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xE607101F)), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), border = BorderStroke(1.dp, accent.copy(alpha = 0.68f))) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.19f), Color(0xFF11172B), Color(0xFF091827), Color(0xFF101D30)))).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Text("◈  $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent, letterSpacing = 0.8.sp)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE0EAF6))
             content()
         }
     }

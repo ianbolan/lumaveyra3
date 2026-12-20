@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_lumaveyra_logo"
+        android:icon="@drawable/lumaveyra_vision_core"
         android:label="LUMAVEYRA"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
