@@ -11,6 +11,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      LUMAVEYRA_KEYSTORE_BASE64: ${{ secrets.LUMAVEYRA_KEYSTORE_BASE64 }}
+      LUMAVEYRA_STORE_PASSWORD: ${{ secrets.LUMAVEYRA_STORE_PASSWORD }}
+      LUMAVEYRA_KEY_ALIAS: ${{ secrets.LUMAVEYRA_KEY_ALIAS }}
+      LUMAVEYRA_KEY_PASSWORD: ${{ secrets.LUMAVEYRA_KEY_PASSWORD }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -23,12 +28,30 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Upload installable APK
+      - name: Prepare persistent release signing key
+        if: ${{ env.LUMAVEYRA_KEYSTORE_BASE64 != '' && env.LUMAVEYRA_STORE_PASSWORD != '' && env.LUMAVEYRA_KEY_ALIAS != '' && env.LUMAVEYRA_KEY_PASSWORD != '' }}
+        run: |
+          echo "$LUMAVEYRA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lumaveyra-release.jks"
+          echo "LUMAVEYRA_KEYSTORE_PATH=$RUNNER_TEMP/lumaveyra-release.jks" >> "$GITHUB_ENV"
+      - name: Build signed upgradeable release APK
+        if: ${{ env.LUMAVEYRA_KEYSTORE_BASE64 != '' && env.LUMAVEYRA_STORE_PASSWORD != '' && env.LUMAVEYRA_KEY_ALIAS != '' && env.LUMAVEYRA_KEY_PASSWORD != '' }}
+        run: gradle assembleRelease
+      - name: Upload signed release APK
+        if: ${{ env.LUMAVEYRA_KEYSTORE_BASE64 != '' && env.LUMAVEYRA_STORE_PASSWORD != '' && env.LUMAVEYRA_KEY_ALIAS != '' && env.LUMAVEYRA_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: lumaveyra-debug-apk
+          name: lumaveyra-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build unsigned-identity debug test APK (temporary fallback)
+        if: ${{ env.LUMAVEYRA_KEYSTORE_BASE64 == '' || env.LUMAVEYRA_STORE_PASSWORD == '' || env.LUMAVEYRA_KEY_ALIAS == '' || env.LUMAVEYRA_KEY_PASSWORD == '' }}
+        run: gradle assembleDebug
+      - name: Upload debug test APK
+        if: ${{ env.LUMAVEYRA_KEYSTORE_BASE64 == '' || env.LUMAVEYRA_STORE_PASSWORD == '' || env.LUMAVEYRA_KEY_ALIAS == '' || env.LUMAVEYRA_KEY_PASSWORD == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumaveyra-debug-apk-temporary
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
