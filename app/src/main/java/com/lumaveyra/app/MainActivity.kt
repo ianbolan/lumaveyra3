@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -54,7 +56,7 @@ import androidx.compose.ui.unit.sp
 
 private val ink = Color(0xFF17243B)
 private val blue = Color(0xFF16B8B0)
-private val pale = Color(0xFFF3F7FA)
+private val pale = Color(0xFF0B1425)
 private val midnight = Color(0xFF101B30)
 private val irisAmber = Color(0xFFC58A52)
 private val irisGreen = Color(0xFF4E8665)
@@ -87,7 +89,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF48D9D0), secondary = Color(0xFFC58A52), background = Color(0xFF0B1425), surface = Color(0xFF172740), onPrimary = Color(0xFF071525), onSecondary = Color(0xFF101B30), onBackground = Color(0xFFEAF4FF), onSurface = Color(0xFFEAF4FF))) {
                 LumaveyraApp(
                     context = this,
                     onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -120,7 +122,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1425), Color(0xFF142A46), Color(0xFF101B30)))).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Card(colors = CardDefaults.cardColors(containerColor = midnight), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
@@ -135,7 +137,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                             withStyle(SpanStyle(color = irisGrey)) { append("RA") }
                         }, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
                         Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFDCE8F5), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("BUILD 11  •  0.8.0 BETA", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("BUILD 12  •  0.9.0 BETA", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     }
                 }
             }
@@ -313,8 +315,8 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("• Try the guide with questions about text size, glare, contrast and spacing.")
                 Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
             }
-            Text("Lumanate Your Vision.", color = accent, fontWeight = FontWeight.Bold)
-            Text("Beta test build • Settings and profile are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF74D8DF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+            Text("Your visual preferences and profiles are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FB2C8))
             Spacer(Modifier.height(18.dp))
         }
     }
@@ -323,10 +325,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 @Composable
 private fun SectionCard(title: String, description: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = blue)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172740)), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0x3348D9D0))) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF66DAD3))
+            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9CBE0))
             content()
         }
     }
