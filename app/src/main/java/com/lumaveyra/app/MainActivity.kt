@@ -83,6 +83,12 @@ private val questions = listOf(
 
 private data class VisionTextStyle(val font: Int = 0, val filter: Int = 0, val weight: Int = 1, val tracking: Int = 1, val leading: Int = 1) {
     fun encode() = "$font,$filter,$weight,$tracking,$leading"
+    companion object {
+        fun decode(raw: String?): VisionTextStyle = try {
+            val p = raw!!.split(",")
+            VisionTextStyle(p[0].toInt().coerceIn(0, 3), p[1].toInt().coerceIn(0, 4), p[2].toInt().coerceIn(0, 2), p[3].toInt().coerceIn(0, 4), p[4].toInt().coerceIn(0, 3))
+        } catch (_: Exception) { VisionTextStyle() }
+    }
 }
 
 private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0, val sharpness: Int = 1) {
@@ -123,7 +129,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var readerDraft by rememberSaveable { mutableStateOf(incomingText) }
     var visionTextDraft by rememberSaveable { mutableStateOf(incomingText.ifBlank { "Your words. Your vision. Your way." }) }
-    var visionTextStyle by remember { mutableStateOf(VisionTextStyle()) }
+    var visionTextStyle by remember { mutableStateOf(VisionTextStyle.decode(prefs.getString("vision_text_style", null))) }
     var visionAiStatus by remember { mutableStateOf("Choose a sample and run AI Vision to create a personal text style. Live AI requires the secure backend.") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
     var androidApplyStatus by remember { mutableStateOf("System font scale has not been applied yet.") }
@@ -133,6 +139,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
     val accent = blue
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
+    LaunchedEffect(visionTextStyle) { prefs.edit().putString("vision_text_style", visionTextStyle.encode()).apply() }
 
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
@@ -148,7 +155,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(174.dp)
                     )
-                    Text("VISUAL INTELLIGENCE EDITION  •  VERSION 1.2.1", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("VISUAL INTELLIGENCE EDITION  •  VERSION 1.3.0", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -326,7 +333,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                                     color = readerForeground,
                                     fontSize = settings.text.sp,
                                     fontFamily = visionFont(visionTextStyle.font),
-                                    fontWeight = visionWeight(visionTextStyle.weight),
+                                    fontWeight = visionWeight(maxOf(visionTextStyle.weight, settings.definition, settings.sharpness).coerceIn(0, 2)),
                                     letterSpacing = (visionTextStyle.tracking * 0.35f).sp,
                                     lineHeight = (settings.text + 8 + visionTextStyle.leading * 4 + settings.spacing * 2).sp
                                 )
@@ -370,7 +377,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 Slider(visionTextStyle.tracking.toFloat(), { visionTextStyle = visionTextStyle.copy(tracking = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("LINE AIR / SPACING: ${visionTextStyle.leading}")
                 Slider(visionTextStyle.leading.toFloat(), { visionTextStyle = visionTextStyle.copy(leading = it.toInt()) }, valueRange = 0f..3f, steps = 2)
-                VisionTextPreview(visionTextDraft, visionTextStyle, settings.text)
+                VisionTextPreview(visionTextDraft, visionTextStyle, settings.text, settings)
                 Button(onClick = {
                     readerDraft = visionTextDraft
                     readerOpen = visionTextDraft.isNotBlank()
@@ -424,15 +431,15 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     if (profileName.isNotBlank()) {
-                        savedProfile = profileName.trim() + "|" + settings.encode()
+                        savedProfile = profileName.trim() + "|" + settings.encode() + "|" + visionTextStyle.encode()
                         prefs.edit().putString("custom_profile", savedProfile).apply()
                         profileName = ""
                     }
                 }, modifier = Modifier.fillMaxWidth(), enabled = profileName.isNotBlank()) { Text("Save current profile") }
                 if (savedProfile != null) {
-                    val parts = savedProfile!!.split("|", limit = 2)
+                    val parts = savedProfile!!.split("|", limit = 3)
                     Text("Saved: ${parts[0]}", fontWeight = FontWeight.Bold)
-                    Button(onClick = { settings = VisionSettings.decode(parts.getOrNull(1)) }, modifier = Modifier.fillMaxWidth()) { Text("Apply saved profile") }
+                    Button(onClick = { settings = VisionSettings.decode(parts.getOrNull(1)); visionTextStyle = VisionTextStyle.decode(parts.getOrNull(2)) }, modifier = Modifier.fillMaxWidth()) { Text("Apply saved profile") }
                     OutlinedButton(onClick = { savedProfile = null; prefs.edit().remove("custom_profile").apply() }, modifier = Modifier.fillMaxWidth()) { Text("Delete saved profile") }
                 } else Text("No custom profile saved yet.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -565,13 +572,13 @@ private fun visionPalette(index: Int): Pair<Color, Color> = when (index) {
 }
 
 @Composable
-private fun VisionTextPreview(sample: String, style: VisionTextStyle, baseSize: Int) {
+private fun VisionTextPreview(sample: String, style: VisionTextStyle, baseSize: Int, settings: VisionSettings) {
     val (background, foreground) = visionPalette(style.filter)
     Card(colors = CardDefaults.cardColors(containerColor = background), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("LIVE WORD RENDERING PREVIEW", color = foreground, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, style = MaterialTheme.typography.labelSmall)
-            Text(sample.ifBlank { "Your words appear here as you type." }, color = foreground, fontSize = baseSize.sp, fontFamily = visionFont(style.font), fontWeight = visionWeight(style.weight), letterSpacing = (style.tracking * 0.35f).sp, lineHeight = (baseSize + 8 + style.leading * 4).sp)
-            Text("Aa  Bb  Cc  Dd  Ee  Ff  Gg  1lI  0O", color = foreground, fontSize = (baseSize - 2).coerceAtLeast(12).sp, fontFamily = visionFont(style.font), fontWeight = visionWeight(style.weight), letterSpacing = (style.tracking * 0.35f).sp)
+            Text(sample.ifBlank { "Your words appear here as you type." }, color = foreground, fontSize = baseSize.sp, fontFamily = visionFont(style.font), fontWeight = visionWeight(maxOf(style.weight, settings.definition, settings.sharpness).coerceIn(0, 2)), letterSpacing = (style.tracking * 0.35f).sp, lineHeight = (baseSize + 8 + style.leading * 4).sp)
+            Text("Aa  Bb  Cc  Dd  Ee  Ff  Gg  1lI  0O", color = foreground, fontSize = (baseSize - 2).coerceAtLeast(12).sp, fontFamily = visionFont(style.font), fontWeight = visionWeight(maxOf(style.weight, settings.definition, settings.sharpness).coerceIn(0, 2)), letterSpacing = (style.tracking * 0.35f).sp)
         }
     }
 }
