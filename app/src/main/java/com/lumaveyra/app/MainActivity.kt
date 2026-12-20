@@ -375,12 +375,15 @@ private fun PreviewPanel(s: VisionSettings) {
 
 private fun recommendedSettings(a: List<Int>): VisionSettings {
     val size = when (a.getOrNull(0) ?: 1) { 0 -> 16; 1 -> 19; 2 -> 23; else -> 27 }
-    val definition = when (a.getOrNull(1) ?: 1) { 0 -> 1; 1 -> 2; else -> 3 }
+    val characterDefinition = when (a.getOrNull(1) ?: 1) { 0 -> 1; 1 -> 2; else -> 3 }
+    val preferredWeight = when (a.getOrNull(5) ?: 3) { 0 -> 0; 1 -> 1; 2 -> 2; else -> 1 }
+    val definition = maxOf(characterDefinition, preferredWeight)
     val contrast = when (a.getOrNull(2) ?: 1) { 0 -> 2; 1 -> 2; 2 -> 3; else -> 1 }
-    val spacing = when (a.getOrNull(4) ?: 0) { 0 -> 1; 1 -> 2; else -> 4 }
-    val warmth = when (a.getOrNull(5) ?: 0) { 0 -> 0; 1 -> 8; 2 -> 18; else -> 12 }
-    val tracking = if ((a.getOrNull(4) ?: 0) >= 1) 2 else 1
-    return VisionSettings(size, spacing, contrast, warmth, false, definition, tracking)
+    val lineTracking = when (a.getOrNull(4) ?: 0) { 0 -> 0; 1 -> 2; else -> 3 }
+    val linePreference = when (a.getOrNull(6) ?: 1) { 0 -> 1; 1 -> 2; 2 -> 4; else -> 2 }
+    val spacing = maxOf(lineTracking, linePreference).coerceIn(0, 4)
+    val tracking = when (a.getOrNull(7) ?: 1) { 0 -> 0; 1 -> 1; 2 -> 3; else -> 1 }
+    return VisionSettings(size, spacing, contrast, 0, false, definition, tracking)
 }
 
 private fun buildRecommendation(a: List<Int>): String {
