@@ -26,5 +26,7 @@
 
 ## Release status
 - Version: 1.2.0 (versionCode 20)
-- Build and backend deployment: pending CI checks and merge approval.
+- Android CI build: passed; installable `lumaveyra-debug-apk` artifact is available from GitHub Actions run 50637546916.
+- Cloudflare Worker bundle dry-run: passed on the latest branch commit.
+- Live Worker deployment and the final APK with the deployed AI URL: pending merge to `main`; the deployment workflow will trigger that build automatically.
 - Physical device verification: pending.
