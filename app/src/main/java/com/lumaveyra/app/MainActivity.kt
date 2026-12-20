@@ -370,7 +370,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         }
                     }
                 }
-                Text("Edge emphasis is a text-rendering preference in this app and reader, not a universal deblurring filter. The selected colour treatment previews here; system-wide colour changes depend on Android and Samsung accessibility features.", style = MaterialTheme.typography.bodySmall)
+                Text("When the accessibility assistant is active, your selected warm, amber or blue tint can be applied as a light, touch-through screen overlay across supported apps. This is not a universal deblurring filter.", style = MaterialTheme.typography.bodySmall)
             }
 
             SectionCard("4. INTELLIGENT READING MODE", "Paste or type text you want to read. LUMAVEYRA presents it in a clean, selectable reading view using your current display preferences. Text stays on this device.") {
