@@ -142,6 +142,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var readerDraft by rememberSaveable { mutableStateOf("") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
     var aiTextEnhancement by remember { mutableStateOf(prefs.getBoolean("ai_text_enhancement", true)) }
+    var liveOverlayEnabled by remember { mutableStateOf(prefs.getBoolean("live_text_overlay", false)) }
     var enhancementStrength by remember { mutableIntStateOf(prefs.getInt("ai_text_enhancement_strength", 70).coerceIn(0, 100)) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
@@ -353,8 +354,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         Text("Displays a live, locally re-rendered text panel over supported apps. It does not replace original app text.", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(
-                        checked = prefs.getBoolean("live_text_overlay", false),
+                        checked = liveOverlayEnabled,
                         onCheckedChange = { enabled ->
+                            liveOverlayEnabled = enabled
                             prefs.edit().putBoolean("live_text_overlay", enabled).apply()
                         }
                     )
