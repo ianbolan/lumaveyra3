@@ -2,7 +2,7 @@ name: Build Lumaveyra Android beta
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, lumaveyra-1.2-visual-intelligence ]
   workflow_dispatch:
 
 permissions:
