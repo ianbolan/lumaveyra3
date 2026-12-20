@@ -54,14 +54,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val ink = Color(0xFF17243B)
-private val blue = Color(0xFF16B8B0)
-private val pale = Color(0xFF0B1425)
-private val midnight = Color(0xFF101B30)
-private val irisAmber = Color(0xFFC58A52)
-private val irisGreen = Color(0xFF4E8665)
-private val irisBlue = Color(0xFF568BB9)
-private val irisGrey = Color(0xFF8799A8)
+private val ink = Color(0xFF071321)
+private val blue = Color(0xFF00D9FF)
+private val pale = Color(0xFF050D1B)
+private val midnight = Color(0xFF0B1B31)
+private val irisAmber = Color(0xFFFFB84D)
+private val irisGreen = Color(0xFF37D69A)
+private val irisBlue = Color(0xFF31A8FF)
+private val irisGrey = Color(0xFFB9D4E8)
 
 private data class AssessmentQuestion(val title: String, val options: List<String>)
 private val questions = listOf(
@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF48D9D0), secondary = Color(0xFFC58A52), background = Color(0xFF0B1425), surface = Color(0xFF172740), onPrimary = Color(0xFF071525), onSecondary = Color(0xFF101B30), onBackground = Color(0xFFEAF4FF), onSurface = Color(0xFFEAF4FF))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFFFFB84D), background = Color(0xFF050D1B), surface = Color(0xFF10243B), onPrimary = Color(0xFF03101D), onSecondary = Color(0xFF101B30), onBackground = Color(0xFFEAF7FF), onSurface = Color(0xFFEAF7FF))) {
                 LumaveyraApp(
                     context = this,
                     onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -115,34 +115,32 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
-    val accent = irisAmber
+    val accent = blue
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
 
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
         Column(
-            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1425), Color(0xFF142A46), Color(0xFF101B30)))).verticalScroll(rememberScrollState()).padding(18.dp),
+            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF030914), Color(0xFF0B2540), Color(0xFF071321)))).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF14243C)), shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color(0x6658C9D6))) {
-                Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1B3556), Color(0xFF101B30), Color(0xFF26364D)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1B31)), shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color(0x9900D9FF))) {
+                Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF123653), Color(0xFF071321), Color(0xFF10243B)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                         androidx.compose.foundation.Image(painter = painterResource(id = R.drawable.ic_lumaveyra_logo), contentDescription = "LUMAVEYRA smartphone, illuminated iris and focus logo", modifier = Modifier.height(88.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Black)) { append("LUMA") }
-                                withStyle(SpanStyle(color = irisAmber, fontWeight = FontWeight.Black)) { append("V") }
-                                withStyle(SpanStyle(color = irisGreen, fontWeight = FontWeight.Black)) { append("E") }
-                                withStyle(SpanStyle(color = irisBlue, fontWeight = FontWeight.Black)) { append("Y") }
-                                withStyle(SpanStyle(color = irisGrey, fontWeight = FontWeight.Black)) { append("RA") }
-                            }, fontSize = 25.sp, letterSpacing = 2.5.sp)
-                            Text("V I S I O N   T E C H N O L O G Y", color = Color(0xFF74D8DF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                withStyle(SpanStyle(color = Color(0xFFF4FAFF), fontWeight = FontWeight.Black)) { append("LUM") }
+                                withStyle(SpanStyle(color = Color(0xFF00D9FF), fontWeight = FontWeight.Black)) { append("A") }
+                                withStyle(SpanStyle(color = Color(0xFFF4FAFF), fontWeight = FontWeight.Black)) { append("VEYRA") }
+                            }, fontSize = 25.sp, letterSpacing = 3.2.sp)
+                            Text("V I S I O N   T E C H N O L O G Y", color = Color(0xFF00D9FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         }
                     }
                     Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFEAF4FF), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("Lumanate Your Vision.", color = irisAmber, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("BUILD 12  •  0.9.0 BETA", color = Color(0xFF74D8DF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("BUILD 13  •  VERSION 1.0.0", color = Color(0xFF00D9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -340,7 +338,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("• Try the guide with questions about text size, glare, contrast and spacing.")
                 Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
             }
-            Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF74D8DF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+            Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF00D9FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Your visual preferences and profiles are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FB2C8))
             Spacer(Modifier.height(18.dp))
         }
@@ -350,9 +348,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 @Composable
 private fun SectionCard(title: String, description: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF172740)), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0x3348D9D0))) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10243B)), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0x5500D9FF))) {
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF66DAD3))
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF00D9FF))
             Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9CBE0))
             content()
         }
