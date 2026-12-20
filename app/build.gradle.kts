@@ -6,6 +6,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val visionAiEndpoint = providers.gradleProperty("VISION_AI_ENDPOINT").orElse("").get()
+
 android {
     namespace = "com.lumaveyra.app"
     compileSdk = 35
@@ -14,11 +16,15 @@ android {
         applicationId = "com.lumaveyra.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.1.2"
+        versionCode = 20
+        versionName = "1.2.0"
+        buildConfigField("String", "VISION_AI_ENDPOINT", "\"$visionAiEndpoint\"")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
