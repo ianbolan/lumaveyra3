@@ -77,7 +77,9 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true, service: "lumaveyra-ai", status: "ready" });
     }
-    if (url.pathname !== "/v1/coach" || request.method !== "POST") {
+    const isCoach = url.pathname === "/v1/coach";
+    const isRecommendation = url.pathname === "/v1/recommendation";
+    if ((!isCoach && !isRecommendation) || request.method !== "POST") {
       return json({ error: "Not found" }, 404);
     }
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
@@ -106,6 +108,77 @@ export default {
       body = JSON.parse(raw) as { question?: unknown; preferences?: unknown };
     } catch {
       return json({ error: "Invalid JSON request." }, 400);
+    }
+
+    if (isRecommendation) {
+      const answerLimits = [3, 2, 3, 2, 2, 3, 3, 3];
+      if (!Array.isArray(body.answers) || body.answers.length !== answerLimits.length ||
+          !body.answers.every((value, index) => Number.isInteger(value) && value >= 0 && value <= answerLimits[index])) {
+        return json({ error: "The assessment answers are invalid." }, 400);
+      }
+      const labels = [
+        ["Smallest sample comfortable", "Second sample comfortable", "Only larger samples comfortable", "Need the largest sample"],
+        ["All character groups look clear", "Some characters look similar", "Several characters are hard to distinguish"],
+        ["Dark text on a light background", "Light text on a dark background", "Very strong contrast", "Softer contrast is easier"],
+        ["Colour samples look distinct", "Some colours look similar", "Several colours are difficult to distinguish"],
+        ["Follow each line easily", "Sometimes lose my place", "Need more space between lines"],
+        ["Regular weight is clearest", "Medium weight is clearest", "Bold weight is clearest", "No strong preference"],
+        ["Compact line spacing is easiest", "Balanced line spacing is easiest", "Wide line spacing is easiest", "No strong preference"],
+        ["Tight letter spacing is clearest", "Balanced letter spacing is clearest", "Wider letter spacing is clearest", "No strong preference"],
+      ];
+      const selected = (body.answers as number[]).map((answer, index) => ({
+        area: ["reading size", "character definition", "contrast", "colour separation", "line tracking", "text weight", "line spacing", "letter spacing"][index],
+        response: labels[index][answer],
+      }));
+      try {
+        const result = await env.AI.run(MODEL, {
+          messages: [
+            {
+              role: "system",
+              content: "You create an app-local reading-comfort preference profile for LUMAVEYRA. This is not an eye test, eyesight measurement, diagnosis or medical prescription. Use the assessment answers only as comfort preferences. Return only one valid JSON object with keys settings and explanation. settings must contain integer text (14-30), spacing (0-4), contrast (0-3), warmth (0-100), definition (0-3), tracking (0-4), sharpness (0-3), and boolean motion. Prefer gradual, comfortable settings, not extreme values. Do not claim to change Android or other apps.",
+            },
+            {
+              role: "user",
+              content: "Create the best starting display profile from these responses: " + JSON.stringify(selected) + ". Return JSON only with settings and explanation keys. Example shape: { settings: { text: 19, spacing: 2, contrast: 2, warmth: 0, motion: false, definition: 2, tracking: 1, sharpness: 2 }, explanation: 'Short explanation' }",
+            },
+          ],
+          max_completion_tokens: 400,
+          temperature: 0.15,
+          store: false,
+        }) as { response?: string; choices?: Array<{ message?: { content?: string } }> };
+        const generated = typeof result?.response === "string"
+          ? result.response
+          : result?.choices?.[0]?.message?.content || "";
+        const start = generated.indexOf("{");
+        const end = generated.lastIndexOf("}");
+        if (start < 0 || end <= start) throw new Error("No JSON profile returned.");
+        const parsed = JSON.parse(generated.slice(start, end + 1)) as {
+          settings?: Record<string, unknown>;
+          explanation?: unknown;
+        };
+        const s = parsed.settings || {};
+        const bounded = (key: string, min: number, max: number): number | null => {
+          const value = s[key];
+          return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;
+        };
+        const settings = {
+          text: bounded("text", 14, 30),
+          spacing: bounded("spacing", 0, 4),
+          contrast: bounded("contrast", 0, 3),
+          warmth: bounded("warmth", 0, 100),
+          definition: bounded("definition", 0, 3),
+          tracking: bounded("tracking", 0, 4),
+          sharpness: bounded("sharpness", 0, 3),
+          motion: typeof s.motion === "boolean" ? s.motion : null,
+        };
+        if (Object.values(settings).some(value => value === null)) throw new Error("Invalid profile values.");
+        const explanation = typeof parsed.explanation === "string"
+          ? parsed.explanation.slice(0, 600)
+          : "A balanced starting profile based on your selected reading preferences.";
+        return json({ settings, explanation, mode: "live-ai", model: MODEL });
+      } catch {
+        return json({ error: "The AI could not create a valid profile. Your local assessment recommendation is still available." }, 503);
+      }
     }
 
     if (typeof body.question !== "string") {
