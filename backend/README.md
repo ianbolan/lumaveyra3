@@ -20,7 +20,7 @@ This is a private-beta baseline, not a complete public-launch identity system. I
 
 ## Model and cost
 
-The Worker currently uses Cloudflare Workers AI model `@cf/qwen/qwen3.8-27b`. Workers AI usage is subject to the Cloudflare account's current included allocation and pricing. Monitor usage and configure spending limits before inviting a large beta group.
+The Worker currently uses Cloudflare Workers AI model `@cf/google/gemma-4-26b-a4b-it`. Workers AI usage is subject to the Cloudflare account's current included allocation and pricing. Monitor usage and configure spending limits before inviting a large beta group.
 
 ## Deploy
 
