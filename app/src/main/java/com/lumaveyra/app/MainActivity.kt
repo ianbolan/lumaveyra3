@@ -137,7 +137,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(174.dp)
                     )
-                    Text("BUILD 15  •  VERSION 1.1.1", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("VISION CORE EDITION  •  VERSION 1.1.2", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
