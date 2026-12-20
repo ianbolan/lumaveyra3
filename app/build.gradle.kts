@@ -22,7 +22,29 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/visioncore/res"))
 }
+
+val visionCoreParts = listOf(
+    file("app/logo-source/vision-core-01.b64"),
+    file("app/logo-source/vision-core-02.b64"),
+    file("app/logo-source/vision-core-03.b64"),
+    file("app/logo-source/vision-core-04.b64")
+)
+val generateVisionCoreLogo = tasks.register("generateVisionCoreLogo") {
+    inputs.files(visionCoreParts)
+    val outputFile = layout.buildDirectory.file("generated/visioncore/res/drawable-nodpi/lumaveyra_vision_core.webp")
+    outputs.file(outputFile)
+    doLast {
+        val encodedLogo = visionCoreParts.joinToString("") { it.readText().trim() }
+        val logoBytes = java.util.Base64.getDecoder().decode(encodedLogo)
+        outputFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeBytes(logoBytes)
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(generateVisionCoreLogo) }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
