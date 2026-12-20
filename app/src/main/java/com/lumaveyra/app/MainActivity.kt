@@ -70,9 +70,9 @@ private val questions = listOf(
     AssessmentQuestion("Contrast preference", listOf("Dark text on a light background", "Light text on a dark background", "Very strong contrast", "Softer contrast is easier")),
     AssessmentQuestion("Colour separation", listOf("The colour samples look distinct", "Some colours look similar", "Several colours are difficult to distinguish")),
     AssessmentQuestion("Line tracking", listOf("I follow each line easily", "I sometimes lose my place", "I need more space between lines")),
-    AssessmentQuestion("Reading comfort", listOf("Comfortable straight away", "Comfortable with larger text", "Comfortable with stronger definition", "Comfortable with more spacing")),
-    AssessmentQuestion("Screen conditions", listOf("Bright surroundings", "Dim surroundings", "Both are challenging", "No major difficulty")),
-    AssessmentQuestion("Final preference", listOf("Prioritise compact clarity", "Prioritise larger clear text", "Prioritise softer visual comfort", "Balance all adjustments"))
+    AssessmentQuestion("Character weight", listOf("Regular text feels clearest", "Medium weight feels clearest", "Bold text feels clearest", "No strong preference")),
+    AssessmentQuestion("Line spacing", listOf("Compact lines are easiest", "Balanced spacing is easiest", "Wide spacing is easiest", "No strong preference")),
+    AssessmentQuestion("Letter spacing", listOf("Tight spacing is clearest", "Balanced spacing is clearest", "Wider spacing is clearest", "No strong preference"))
 )
 
 private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0) {
@@ -180,8 +180,29 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         4 -> Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Text("Clear lines help you keep your place.\n\nEach line should feel distinct and easy to follow.", Modifier.padding(16.dp), color = Color.Black, lineHeight = 26.sp)
                         }
+                        5 -> Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F4FA))) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Compare character definition", color = Color(0xFF17243B), fontWeight = FontWeight.Bold)
+                                Text("Clear vision starts with comfortable detail.", color = Color(0xFF17243B), fontSize = 20.sp, fontWeight = FontWeight.Normal)
+                                Text("Clear vision starts with comfortable detail.", color = Color(0xFF17243B), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Clear vision starts with comfortable detail.", color = Color(0xFF17243B), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        6 -> Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F4FA))) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Compare line spacing", color = Color(0xFF17243B), fontWeight = FontWeight.Bold)
+                                Text("Read each line at your normal pace.\nThe next line should be easy to find.", color = Color(0xFF17243B), fontSize = 17.sp, lineHeight = 22.sp)
+                                Text("Read each line at your normal pace.\nThe next line should be easy to find.", color = Color(0xFF17243B), fontSize = 17.sp, lineHeight = 31.sp)
+                                Text("Read each line at your normal pace.\nThe next line should be easy to find.", color = Color(0xFF17243B), fontSize = 17.sp, lineHeight = 39.sp)
+                            }
+                        }
                         else -> Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F4FA))) {
-                            Text("Your screen. Your vision. Your way.\n\nRead at your normal pace. Choose the answer that best describes what feels comfortable.", Modifier.padding(16.dp), color = Color(0xFF17243B), fontSize = 20.sp, lineHeight = 29.sp)
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("Compare letter spacing", color = Color(0xFF17243B), fontWeight = FontWeight.Bold)
+                                Text("minimum spacing  clarity  focus", color = Color(0xFF17243B), fontSize = 19.sp, letterSpacing = 0.sp)
+                                Text("balanced spacing  clarity  focus", color = Color(0xFF17243B), fontSize = 19.sp, letterSpacing = 1.sp)
+                                Text("wide spacing  clarity  focus", color = Color(0xFF17243B), fontSize = 19.sp, letterSpacing = 2.sp)
+                            }
                         }
                     }
                     questions[questionIndex].options.forEachIndexed { index, option ->
