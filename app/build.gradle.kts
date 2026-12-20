@@ -11,14 +11,16 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        val aiBaseUrl = providers.environmentVariable("LUMAVEYRA_API_BASE_URL").orElse("").get().trimEnd('/')
+        buildConfigField("String", "AI_BASE_URL", "\"$aiBaseUrl\"")
         applicationId = "com.lumaveyra.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.1.2"
+        versionCode = 20
+        versionName = "1.2.0"
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

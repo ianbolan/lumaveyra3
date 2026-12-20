@@ -7,11 +7,18 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,12 +48,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -55,8 +64,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
-private val ink = Color(0xFF071321)
+private val ink = Color(0xFFEAF4FF)
 private val blue = Color(0xFF00D9FF)
 private val pale = Color(0xFF050D1B)
 private val midnight = Color(0xFF0B1B31)
@@ -113,7 +123,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var profileName by rememberSaveable { mutableStateOf("") }
     var savedProfile by remember { mutableStateOf(prefs.getString("custom_profile", null)) }
     var aiQuestion by rememberSaveable { mutableStateOf("") }
-    var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
+    var aiReply by remember { mutableStateOf(if (BuildConfig.AI_BASE_URL.isBlank()) "Offline guidance is ready. Connect the Cloudflare backend URL in the build configuration to enable live AI." else "LUMAVEYRA Guide is connected to the AI service. Ask about reading comfort, contrast, spacing or your display settings.") }
+    var aiBusy by remember { mutableStateOf(false) }
+    var profileAiBusy by remember { mutableStateOf(false) }
+    val aiScope = rememberCoroutineScope()
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var readerDraft by rememberSaveable { mutableStateOf("") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
@@ -125,19 +138,22 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
-        Column(
-            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF030711), Color(0xFF17102D), Color(0xFF102B40), Color(0xFF071321)))).verticalScroll(rememberScrollState()).padding(18.dp),
+        Box(Modifier.fillMaxSize()) {
+            AuroraBackdrop(reducedMotion = settings.motion, modifier = Modifier.fillMaxSize())
+            Column(
+            Modifier.fillMaxSize().background(Color(0xB8071020)).verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1B31)), shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), border = BorderStroke(1.dp, Color(0x9900D9FF))) {
-                Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF173C57), Color(0xFF17112D), Color(0xFF10243B), Color(0xFF332719)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF07506A), Color(0xFF21154A), Color(0xFF102E50), Color(0xFF073D49)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.compose.foundation.Image(
                         painter = painterResource(id = R.drawable.lumaveyra_vision_core),
                         contentDescription = "Official LUMAVEYRA Vision Core company logo, original illuminated iris and wordmark",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(174.dp)
                     )
-                    Text("VISION CORE EDITION  •  VERSION 1.1.2", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("NEON VISION  •  ADAPTIVE DISPLAY SYSTEM", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFEAF8FF), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -205,13 +221,33 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                             onClick = {
                                 if (answers.size > questionIndex) answers[questionIndex] = index else answers.add(index)
                                 if (questionIndex < questions.lastIndex) questionIndex++ else {
-                                    val result = buildRecommendation(answers.toList())
-                                    settings = recommendedSettings(answers.toList())
+                                    val completedAnswers = answers.toList()
+                                    val result = buildRecommendation(completedAnswers)
+                                    settings = recommendedSettings(completedAnswers)
                                     recommendation = result
                                     prefs.edit().putString("recommendation", result).putBoolean("assessment_done", true).apply()
                                     assessmentDone = true
                                     showAssessment = false
                                     questionIndex = 0
+                                    if (BuildConfig.AI_BASE_URL.isNotBlank()) {
+                                        profileAiBusy = true
+                                        recommendation = "$result\n\nLUMAVEYRA AI is creating your personalised starting profile…"
+                                        aiScope.launch {
+                                            try {
+                                                val profile = AiClient.recommend(BuildConfig.AI_BASE_URL, completedAnswers)
+                                                settings = VisionSettings(
+                                                    profile.text, profile.spacing, profile.contrast, profile.warmth,
+                                                    profile.motion, profile.definition, profile.tracking, profile.sharpness
+                                                )
+                                                recommendation = "Your AI-personalised starting profile is ready. You can change every setting in the Personal Display Studio.\n\n${profile.explanation}\n\nThis is a reading-comfort preference profile, not an eyesight measurement or prescription."
+                                            } catch (_: Exception) {
+                                                recommendation = "$result\n\nLive AI profile generation was unavailable. Your on-device starting profile remains applied."
+                                            } finally {
+                                                prefs.edit().putString("recommendation", recommendation).apply()
+                                                profileAiBusy = false
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -226,6 +262,11 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     Text(if (assessmentDone) "Assessment completed. You can repeat it at any time." else "Not completed yet.")
                     Button(onClick = { answers.clear(); questionIndex = 0; showAssessment = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (assessmentDone) "Retake assessment" else "Start assessment")
+                    }
+                    if (profileAiBusy) {
+                        Text("AI PERSONALISATION  •  CREATING YOUR PROFILE", color = blue, fontWeight = FontWeight.Bold)
+                    } else if (BuildConfig.AI_BASE_URL.isBlank()) {
+                        Text("Offline profile mode: your starting settings are calculated on this device. Connect the backend to enable AI-generated profiles.", color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(recommendation, color = ink)
                 }
@@ -369,15 +410,39 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("5. LUMAVEYRA GUIDE", "Personalised offline guidance is available. Genuine online AI is not connected in this release; scripted answers are not presented as live AI.") {
-                Text("GUIDANCE ENGINE  •  OFFLINE MODE", color = blue, fontWeight = FontWeight.Bold)
-                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
+            SectionCard("5. LUMAVEYRA GUIDE", "AI-powered reading-comfort guidance through the LUMAVEYRA Cloudflare backend, with offline fallback when the service is unavailable.") {
+                Text(
+                    if (BuildConfig.AI_BASE_URL.isBlank()) "GUIDANCE ENGINE  •  OFFLINE MODE"
+                    else if (aiBusy) "GUIDANCE ENGINE  •  CONNECTING"
+                    else "GUIDANCE ENGINE  •  CLOUDFLARE AI",
+                    color = blue,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Only your question and current LUMAVEYRA display preference values are sent. Screen contents and saved profiles are not uploaded.", color = ink, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth(), enabled = !aiBusy)
                 Button(onClick = {
-                    if (aiQuestion.isNotBlank()) {
-                        aiReply = offlineAnswer(aiQuestion, settings, recommendation)
+                    val question = aiQuestion.trim()
+                    if (question.isNotBlank()) {
                         aiQuestion = ""
+                        if (BuildConfig.AI_BASE_URL.isBlank()) {
+                            aiReply = offlineAnswer(question, settings, recommendation)
+                        } else {
+                            aiBusy = true
+                            aiReply = "Connecting to LUMAVEYRA AI…"
+                            aiScope.launch {
+                                try {
+                                    aiReply = AiClient.ask(BuildConfig.AI_BASE_URL, question, settings.encode())
+                                } catch (_: Exception) {
+                                    aiReply = "Live AI is temporarily unavailable. Your settings have not been changed.\n\nOffline guidance: " + offlineAnswer(question, settings, recommendation)
+                                } finally {
+                                    aiBusy = false
+                                }
+                            }
+                        }
                     }
-                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank()) { Text("Ask guide") }
+                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank() && !aiBusy) {
+                    Text(if (aiBusy) "Thinking…" else "Ask guide")
+                }
                 Text(aiReply, color = ink)
             }
 
@@ -409,7 +474,84 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
             Text("Your visual preferences and profiles are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FB2C8))
             Spacer(Modifier.height(18.dp))
         }
+        }
     }
+    }
+}
+
+
+@Composable
+private fun AuroraBackdrop(reducedMotion: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "lumaveyra-aurora")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14000),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aurora-drift"
+    )
+    val shimmer by transition.animateFloat(
+        initialValue = 0.20f,
+        targetValue = 0.48f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aurora-shimmer"
+    )
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val motion = if (reducedMotion) 0f else drift
+        val glow = if (reducedMotion) 0.24f else shimmer
+        drawRect(Color(0xFF030713))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF075B78).copy(alpha = glow), Color(0xFF075B78).copy(alpha = 0.02f), Color.Transparent),
+                center = Offset(w * (0.16f + motion * 0.30f), h * 0.18f),
+                radius = w * 0.92f
+            ),
+            radius = w * 0.92f,
+            center = Offset(w * (0.16f + motion * 0.30f), h * 0.18f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF512A91).copy(alpha = glow * 0.86f), Color(0xFF512A91).copy(alpha = 0.02f), Color.Transparent),
+                center = Offset(w * (0.92f - motion * 0.24f), h * 0.48f),
+                radius = w * 0.88f
+            ),
+            radius = w * 0.88f,
+            center = Offset(w * (0.92f - motion * 0.24f), h * 0.48f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF007E83).copy(alpha = glow * 0.62f), Color.Transparent),
+                center = Offset(w * 0.42f, h * 0.94f),
+                radius = w * 0.78f
+            ),
+            radius = w * 0.78f,
+            center = Offset(w * 0.42f, h * 0.94f)
+        )
+        val gridColor = Color(0xFF83EFFF).copy(alpha = 0.035f)
+        val step = 34.dp.toPx()
+        var x = 0f
+        while (x < w) {
+            drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 0.6.dp.toPx())
+            x += step
+        }
+        var y = 0f
+        while (y < h) {
+            drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 0.6.dp.toPx())
+            y += step
+        }
+        drawLine(
+            Color(0xFF58E8FF).copy(alpha = if (reducedMotion) 0.025f else 0.07f),
+            Offset(w * (0.08f + motion * 0.12f), h * 0.34f),
+            Offset(w * (0.72f + motion * 0.08f), h * 0.16f),
+            strokeWidth = 1.2.dp.toPx()
+        )
     }
 }
 
@@ -424,9 +566,9 @@ private fun SectionCard(title: String, description: String, content: @Composable
         5 -> Color(0xFF70E6B2)
         else -> Color(0xFFFF8FCB)
     }
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xE607101F)), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), border = BorderStroke(1.dp, accent.copy(alpha = 0.68f))) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.19f), Color(0xFF11172B), Color(0xFF091827), Color(0xFF101D30)))).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Text("◈  $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent, letterSpacing = 0.8.sp)
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xD9071020)), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), border = BorderStroke(1.dp, accent.copy(alpha = 0.68f))) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent.copy(alpha = 0.23f), Color(0xE61A1740), Color(0xE6082036), Color(0xE60B2934)))).padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Text("✧  $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent, letterSpacing = 0.8.sp)
             Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE0EAF6))
             content()
         }

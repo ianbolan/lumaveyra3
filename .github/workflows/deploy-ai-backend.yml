@@ -1,0 +1,66 @@
+name: Deploy LUMAVEYRA AI backend
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-ai-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Deploy Cloudflare Worker
+        id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: "backend"
+          command: deploy
+      - name: Verify backend health
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          HOST="$(printf '%s' "$DEPLOYMENT_URL" | awk '{print $1}')"
+          case "$HOST" in
+            https://*) WORKER_URL="$HOST" ;;
+            *) WORKER_URL="https://$HOST" ;;
+          esac
+          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-connrefused "$WORKER_URL/health"
+      - name: Save backend URL and rebuild Android APK
+        uses: actions/github-script@v7
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        with:
+          script: |
+            const raw = (process.env.DEPLOYMENT_URL || "").trim().split(/\s+/)[0];
+            const url = raw.startsWith("https://") ? raw : `https://${raw}`;
+            if (!url.startsWith("https://") || url === "https://") {
+              core.setFailed("Cloudflare did not return a valid HTTPS Worker URL.");
+              return;
+            }
+            await github.rest.actions.createOrUpdateRepoVariable({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              name: "LUMAVEYRA_API_BASE_URL",
+              value: url
+            });
+            core.info("Saved LUMAVEYRA_API_BASE_URL for Android builds.");
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "android-build.yml",
+              ref: "main"
+            });
+            core.info("Triggered a fresh Android build with live AI enabled.");
