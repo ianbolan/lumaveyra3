@@ -1,21 +1,32 @@
 # LUMAVEYRA Visual Intelligence AI gateway
 
-This Cloudflare Worker is the server-side AI gateway used by the Android app. The APK contains **no AI provider key**. The app sends only the text the user submits and their selected visual preference values when they tap **Ask AI Vision**.
+This Cloudflare Worker is the server-side AI gateway used by the Android app. The APK contains **no AI provider key**. The app sends text only when the user explicitly submits it to the AI feature, together with the selected visual preference values.
 
-## Deploy to Cloudflare
+## Automated deployment from GitHub
 
-1. Sign in to Cloudflare and open **Workers & Pages**.
-2. Create a Worker named `lumaveyra-vision`.
-3. Deploy the contents of `worker.js` (or deploy this folder with Wrangler).
-4. In the Worker settings, add these values:
-   - `AI_API_URL` — your AI provider's OpenAI-compatible chat-completions HTTPS endpoint.
-   - `AI_MODEL` — a model identifier supported by that provider.
-   - `AI_API_KEY` — add this using **Secrets**, not a plain variable. Never put it in GitHub, source files, screenshots or the Android app.
-5. Add the rate-limit binding shown in `wrangler.toml`. The Worker fails closed if the binding is missing. The included starting limit is 20 requests per IP per minute; adjust it to suit testing and your provider's budget.
-6. Deploy, then check `https://YOUR-WORKER.workers.dev/health`. It should return an online status.
-7. Configure a provider spending limit/usage alert as well. Cloudflare rate limiting is a basic abuse guard, not a complete user-account quota system.
+The repository includes `.github/workflows/deploy-ai-backend.yml`. It deploys this Worker when backend files change on the `lumaveyra-1.2-visual-intelligence` branch, or when manually started from GitHub Actions.
 
-### Build the Android app against the deployed Worker
+Before the first deployment, add these five GitHub Actions repository secrets under **GitHub → repository Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret name | What it contains |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token scoped to the account with permission to edit/deploy Workers |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| `AI_API_URL` | HTTPS OpenAI-compatible chat-completions endpoint for the AI provider |
+| `AI_MODEL` | Model identifier supported by that provider |
+| `AI_API_KEY` | Provider API key; the deployment workflow installs it as a Worker secret |
+
+**Never paste any of these values into ChatGPT or commit them to the repository.** The Cloudflare token should be restricted to the single account and Workers deployment permissions. Cloudflare documents the required CI credentials and permissions here: https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/
+
+Once all five secrets exist, open **Actions → Deploy LUMAVEYRA AI backend → Run workflow**. A successful run deploys the Worker named `lumaveyra-vision`. Check the deployment log for the generated `workers.dev` URL, then visit `https://YOUR-WORKER.workers.dev/health`. It should return an online status.
+
+## Runtime configuration
+
+The workflow sets `AI_API_URL`, `AI_MODEL` and `AI_API_KEY` on the Worker during deployment. The API key is sent to Cloudflare as a Worker secret, not embedded in the app or source.
+
+The Worker also requires the `RATE_LIMITER` binding in `wrangler.toml`. The included starting limit is 20 requests per IP per minute. Keep provider spending limits/alerts enabled; rate limiting is only a basic abuse guard.
+
+## Build the Android app against the deployed Worker
 
 Use the HTTPS base URL (no trailing `/vision`):
 
@@ -23,7 +34,7 @@ Use the HTTPS base URL (no trailing `/vision`):
 gradle assembleDebug -PVISION_AI_ENDPOINT=https://YOUR-WORKER.workers.dev
 ```
 
-The Android client calls `POST {endpoint}/vision` and expects JSON `{"answer":"..." }`.
+The Android client currently calls `POST {endpoint}/vision` and expects JSON `{"answer":"..." }`.
 
 ## Security controls in this prototype
 
@@ -38,15 +49,15 @@ The Android client calls `POST {endpoint}/vision` and expects JSON `{"answer":".
 
 ## Privacy and product limits
 
-The gateway receives only the question explicitly submitted in Reader and the selected preference values. This version does not upload screenshots, whole-screen contents, medical records or identifying details. Avoid entering sensitive personal information.
+The gateway receives only the question explicitly submitted in the AI feature and the selected preference values. This version does not upload screenshots, whole-screen contents, medical records or identifying details. Avoid entering sensitive personal information.
 
 AI suggestions are general digital readability guidance, not an eye diagnosis, prescription or substitute for an optician. Android does not permit this app to arbitrarily redraw every other app's text; supported use is within LUMAVEYRA Reader and Android features the user explicitly enables.
 
-## Prototype readiness checklist
+## Prototype deployment checklist
 
-- [ ] Deploy Worker and confirm `/health`.
-- [ ] Set `AI_API_URL`, `AI_MODEL` and secret `AI_API_KEY`.
-- [ ] Confirm rate-limit binding is present and deployed.
+- [ ] Add the five GitHub Actions secrets above.
+- [ ] Run the deployment workflow and confirm it succeeds.
+- [ ] Confirm `/health` returns online.
 - [ ] Build Android with the deployed HTTPS endpoint.
 - [ ] Ask AI Vision in Reader and confirm a recommendation returns.
 - [ ] Test invalid payload, missing configuration and rate limiting.
