@@ -148,7 +148,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(174.dp)
                     )
-                    Text("VISUAL INTELLIGENCE EDITION  •  VERSION 1.2.0", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("VISUAL INTELLIGENCE EDITION  •  VERSION 1.2.1", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -420,7 +420,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 Text("Share selected text from another app and choose LUMAVEYRA to open it here. Android does not permit an ordinary app to redraw text inside unrelated apps; this reader applies your design to the text opened in LUMAVEYRA.", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("4. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
+            SectionCard("5. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     if (profileName.isNotBlank()) {
@@ -445,7 +445,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 }
             }
 
-            SectionCard("5. LUMAVEYRA GUIDE", "Personalised offline guidance is available. Genuine online AI is not connected in this release; scripted answers are not presented as live AI.") {
+            SectionCard("6. LUMAVEYRA GUIDE", "Personalised offline guidance is available. Genuine online AI is not connected in this release; scripted answers are not presented as live AI.") {
                 Text("GUIDANCE ENGINE  •  OFFLINE MODE", color = blue, fontWeight = FontWeight.Bold)
                 OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
@@ -457,7 +457,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 Text(aiReply, color = ink)
             }
 
-            SectionCard("6. ANDROID DISPLAY INTEGRATION", "LUMAVEYRA no longer uses an Accessibility Service. Device Mode uses Android's explicit Modify System Settings permission for the supported system font-scale control. Android and individual apps decide how fully that setting is honoured.") {
+            SectionCard("7. ANDROID DISPLAY INTEGRATION", "LUMAVEYRA no longer uses an Accessibility Service. Device Mode uses Android's explicit Modify System Settings permission for the supported system font-scale control. Android and individual apps decide how fully that setting is honoured.") {
                 Text(if (systemWriteAllowed) "DEVICE MODE  •  SYSTEM SETTINGS ACCESS GRANTED" else "DEVICE MODE  •  PERMISSION NOT YET GRANTED", color = if (systemWriteAllowed) irisGreen else irisAmber, fontWeight = FontWeight.Bold)
                 Text("Supported action: apply your chosen text scale to Android's system font-size setting. Colour filters, per-app typography and forced changes inside third-party apps are not exposed to ordinary apps.")
                 Button(onClick = {
@@ -467,7 +467,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 Text(if (systemWriteAllowed) "Permission is available. Return to Personal Display Studio and tap Apply text size to Android." else "After granting permission in Android settings, return here and check permission status.", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("7. AI VISION & CLARITY", "The app is prepared to connect to a secure server-side AI service. Provider credentials stay on the server and are never embedded in the APK. Until a backend endpoint is configured, the offline guide remains available.") {
+            SectionCard("8. AI VISION & CLARITY", "The app is prepared to connect to a secure server-side AI service. Provider credentials stay on the server and are never embedded in the APK. Until a backend endpoint is configured, the offline guide remains available.") {
                 Text(if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) "AI CONNECTION  •  BACKEND NOT CONFIGURED" else "AI CONNECTION  •  ENDPOINT CONFIGURED", color = if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) irisAmber else irisGreen, fontWeight = FontWeight.Bold)
                 OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask about your visual preferences") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Button(onClick = {
@@ -491,7 +491,7 @@ private fun LumaveyraApp(context: Context, incomingText: String) {
                 Text("Offline guidance remains available below. The AI service receives only the question and selected visual profile when you explicitly submit.", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("8. BETA TEST CHECKLIST", "Check the new Visual Intelligence release on your Android device.") {
+            SectionCard("9. BETA TEST CHECKLIST", "Check the new Visual Intelligence release on your Android device.") {
                 Text("• Complete the visual preference assessment and retake it.")
                 Text("• Adjust the controls and confirm the reading preview responds.")
                 Text("• Save a profile, change settings, then reapply the saved profile.")
