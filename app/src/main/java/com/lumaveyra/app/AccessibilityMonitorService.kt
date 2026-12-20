@@ -20,6 +20,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private val prefs by lazy { getSharedPreferences("lumaveyra_beta", MODE_PRIVATE) }
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "clarity_filter") updateTintOverlay()
+        if (key == "reader_capture_request" && prefs.getBoolean("reader_capture_request", false)) captureVisibleTextForReader()
     }
 
     override fun onServiceConnected() {
@@ -67,6 +68,41 @@ class AccessibilityMonitorService : AccessibilityService() {
         } catch (_: Exception) {
             tintView = null
         }
+    }
+
+    /** Capture is initiated only by an explicit user action in LUMAVEYRA. */
+    private fun captureVisibleTextForReader() {
+        prefs.edit().putBoolean("reader_capture_request", false).apply()
+        val root = rootInActiveWindow ?: run {
+            prefs.edit().putString("reader_capture_status", "No readable screen is available. Open a supported app and try again.").apply()
+            return
+        }
+        try {
+            val lines = ArrayList<String>()
+            val stack = ArrayDeque<AccessibilityNodeInfo>()
+            stack.add(root)
+            var visited = 0
+            var totalChars = 0
+            while (stack.isNotEmpty() && visited < 500 && totalChars < 12000) {
+                val node = stack.removeLast()
+                visited++
+                if (node.isVisibleToUser && !node.isPassword) {
+                    val value = node.text?.toString()?.trim().orEmpty()
+                    if (value.isNotBlank() && lines.lastOrNull() != value) {
+                        val safe = value.take((12000 - totalChars).coerceAtLeast(0))
+                        if (safe.isNotBlank()) { lines.add(safe); totalChars += safe.length }
+                    }
+                }
+                for (i in 0 until node.childCount) node.getChild(i)?.let { stack.add(it) }
+                if (node !== root) node.recycle()
+            }
+            val extracted = lines.joinToString("\n\n").take(12000)
+            prefs.edit().putString("reader_snapshot", extracted)
+                .putString("reader_capture_status", if (extracted.isBlank()) "No selectable text was exposed by this app. Paste text into the reader instead." else "Captured ${lines.size} visible text blocks locally. Review before opening the reader.")
+                .putLong("reader_capture_time", System.currentTimeMillis()).apply()
+        } catch (_: Exception) {
+            prefs.edit().putString("reader_capture_status", "This app did not expose readable text. Try another app or paste text manually.").apply()
+        } finally { root.recycle() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
