@@ -76,12 +76,12 @@ private val questions = listOf(
     AssessmentQuestion("Letter spacing", listOf("Tight spacing is clearest", "Balanced spacing is clearest", "Wider spacing is clearest", "No strong preference"))
 )
 
-private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0) {
-    fun encode() = "$text,$spacing,$contrast,$warmth,$motion,$definition,$tracking"
+private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0, val sharpness: Int = 1) {
+    fun encode() = "$text,$spacing,$contrast,$warmth,$motion,$definition,$tracking,$sharpness"
     companion object {
         fun decode(raw: String?): VisionSettings = try {
             val p = raw!!.split(",")
-            VisionSettings(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean(), p.getOrNull(5)?.toInt() ?: 1, p.getOrNull(6)?.toInt() ?: 0)
+            VisionSettings(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean(), p.getOrNull(5)?.toInt() ?: 1, p.getOrNull(6)?.toInt() ?: 0, p.getOrNull(7)?.toInt() ?: 1)
         } catch (_: Exception) { VisionSettings() }
     }
 }
@@ -143,7 +143,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     }
                     Text("Your Screen. Your Vision. Your Way.", color = Color(0xFFEAF4FF), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("Lumanate Your Vision.", color = irisAmber, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("BUILD 13  •  VERSION 1.0.0", color = Color(0xFF00D9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("BUILD 14  •  VERSION 1.1.0", color = Color(0xFF00D9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -246,6 +246,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Slider(settings.contrast.toFloat(), { settings = settings.copy(contrast = it.toInt()) }, valueRange = 0f..3f, steps = 2)
                 Text("Text definition: ${listOf("Soft", "Balanced", "Crisp", "Bold edges")[settings.definition]}")
                 Slider(settings.definition.toFloat(), { settings = settings.copy(definition = it.toInt()) }, valueRange = 0f..3f, steps = 2)
+                Text("Edge clarity: ${listOf("Natural", "Defined", "Crisp", "Maximum emphasis")[settings.sharpness]}")
+                Slider(settings.sharpness.toFloat(), { settings = settings.copy(sharpness = it.toInt()) }, valueRange = 0f..3f, steps = 2)
+                Text("Adjusts weight and contrast in LUMAVEYRA previews; it cannot sharpen pixels in other apps.", style = MaterialTheme.typography.bodySmall)
                 Text("Letter spacing: ${settings.tracking}")
                 Slider(settings.tracking.toFloat(), { settings = settings.copy(tracking = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Warmth: ${settings.warmth}%")
@@ -372,8 +375,8 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("5. LUMAVEYRA GUIDE", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
-                Text("AI connection: Offline guidance available", color = blue, fontWeight = FontWeight.Bold)
+            SectionCard("5. LUMAVEYRA GUIDE", "Personalised offline guidance is available. Genuine online AI is not connected in this release; scripted answers are not presented as live AI.") {
+                Text("GUIDANCE ENGINE  •  OFFLINE MODE", color = blue, fontWeight = FontWeight.Bold)
                 OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
                     if (aiQuestion.isNotBlank()) {
@@ -418,10 +421,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 @Composable
 private fun SectionCard(title: String, description: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10243B)), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0x5500D9FF))) {
-        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF00D9FF))
-            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9CBE0))
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xCC0B1B31)), elevation = CardDefaults.cardElevation(defaultElevation = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Color(0x8870DFFF))) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF102B45), Color(0xFF0A1728), Color(0xFF14243A)))).padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("◈  $title", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF65E8FF), letterSpacing = 0.7.sp)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFFD0E2F4))
             content()
         }
     }
@@ -429,12 +432,12 @@ private fun SectionCard(title: String, description: String, content: @Composable
 
 @Composable
 private fun PreviewPanel(s: VisionSettings) {
-    val textColor = if (s.contrast >= 2) Color.Black else Color(0xFF42516A)
+    val textColor = if (s.contrast >= 2 || s.sharpness >= 2) Color.Black else Color(0xFF42516A)
     val bg = if (s.warmth > 50) Color(0xFFFFF1D8) else if (s.contrast == 3) Color.White else Color(0xFFF7F9FD)
     Card(colors = CardDefaults.cardColors(containerColor = bg)) {
         Column(Modifier.padding((12 + s.spacing * 3).dp), verticalArrangement = Arrangement.spacedBy((4 + s.spacing * 3).dp)) {
             Text("Preview: reading sample", fontWeight = FontWeight.Bold, color = textColor)
-            Text("Your screen, your way.", fontSize = s.text.sp, fontWeight = when (s.definition) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8).sp)
+            Text("Your screen, your way.", fontSize = s.text.sp, fontWeight = when (maxOf(s.definition, s.sharpness)) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8).sp)
             Text("This sample changes as you adjust text size, spacing, contrast, warmth, definition and letter spacing. Compare the character shapes at your normal viewing distance.", fontSize = (s.text - 2).sp, fontWeight = when (s.definition) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8 + s.spacing * 2).sp)
             Text(if (s.motion) "Reduced motion preview is selected." else "Standard motion preview.", color = textColor, fontSize = 12.sp)
         }
@@ -451,7 +454,8 @@ private fun recommendedSettings(a: List<Int>): VisionSettings {
     val linePreference = when (a.getOrNull(6) ?: 1) { 0 -> 1; 1 -> 2; 2 -> 4; else -> 2 }
     val spacing = maxOf(lineTracking, linePreference).coerceIn(0, 4)
     val tracking = when (a.getOrNull(7) ?: 1) { 0 -> 0; 1 -> 1; 2 -> 3; else -> 1 }
-    return VisionSettings(size, spacing, contrast, 0, false, definition, tracking)
+    val edgeClarity = when (a.getOrNull(1) ?: 1) { 0 -> 0; 1 -> 1; 2 -> 2; else -> 3 }
+    return VisionSettings(size, spacing, contrast, 0, false, definition, tracking, edgeClarity)
 }
 
 private fun buildRecommendation(a: List<Int>): String {
