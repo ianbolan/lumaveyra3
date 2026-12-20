@@ -13,12 +13,37 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // Keep this ID unchanged for all future upgrades: Android uses it to
+        // recognise LUMAVEYRA as the same installed application.
         applicationId = "com.lumaveyra.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 21
         versionName = "1.2.1"
         buildConfigField("String", "VISION_AI_ENDPOINT", "\"$visionAiEndpoint\"")
+    }
+
+    // Release builds use one persistent signing identity supplied by GitHub
+    // Actions secrets. Never commit the keystore or its passwords to Git.
+    val releaseStorePath = providers.environmentVariable("LUMAVEYRA_KEYSTORE_PATH").orNull
+    val releaseStorePassword = providers.environmentVariable("LUMAVEYRA_STORE_PASSWORD").orNull
+    val releaseKeyAlias = providers.environmentVariable("LUMAVEYRA_KEY_ALIAS").orNull
+    val releaseKeyPassword = providers.environmentVariable("LUMAVEYRA_KEY_PASSWORD").orNull
+    if (releaseStorePath != null && releaseStorePassword != null &&
+        releaseKeyAlias != null && releaseKeyPassword != null) {
+        signingConfigs {
+            create("stableRelease") {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+        buildTypes {
+            getByName("release") {
+                signingConfig = signingConfigs.getByName("stableRelease")
+            }
+        }
     }
 
     buildFeatures {
