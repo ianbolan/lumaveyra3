@@ -49,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 private val ink = Color(0xFF071321)
 private val blue = Color(0xFF00D9FF)
@@ -79,6 +81,10 @@ private val questions = listOf(
     AssessmentQuestion("Letter spacing", listOf("Tight spacing is clearest", "Balanced spacing is clearest", "Wider spacing is clearest", "No strong preference"))
 )
 
+private data class VisionTextStyle(val font: Int = 0, val filter: Int = 0, val weight: Int = 1, val tracking: Int = 1, val leading: Int = 1) {
+    fun encode() = "$font,$filter,$weight,$tracking,$leading"
+}
+
 private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0, val sharpness: Int = 1) {
     fun encode() = "$text,$spacing,$contrast,$warmth,$motion,$definition,$tracking,$sharpness"
     companion object {
@@ -94,14 +100,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFFFFB84D), background = Color(0xFF050D1B), surface = Color(0xFF10243B), onPrimary = Color(0xFF03101D), onSecondary = Color(0xFF101B30), onBackground = Color(0xFFEAF7FF), onSurface = Color(0xFFEAF7FF))) {
-                LumaveyraApp(context = this)
+                val incomingText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+                    ?: intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                LumaveyraApp(context = this, incomingText = incomingText)
             }
         }
     }
 }
 
 @Composable
-private fun LumaveyraApp(context: Context) {
+private fun LumaveyraApp(context: Context, incomingText: String) {
     val prefs = remember { context.getSharedPreferences("lumaveyra_beta", Context.MODE_PRIVATE) }
     var settings by remember { mutableStateOf(VisionSettings.decode(prefs.getString("settings", null))) }
     var questionIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -113,7 +121,10 @@ private fun LumaveyraApp(context: Context) {
     var aiQuestion by rememberSaveable { mutableStateOf("") }
     var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
     var showAssessment by rememberSaveable { mutableStateOf(false) }
-    var readerDraft by rememberSaveable { mutableStateOf("") }
+    var readerDraft by rememberSaveable { mutableStateOf(incomingText) }
+    var visionTextDraft by rememberSaveable { mutableStateOf(incomingText.ifBlank { "Your words. Your vision. Your way." }) }
+    var visionTextStyle by remember { mutableStateOf(VisionTextStyle()) }
+    var visionAiStatus by remember { mutableStateOf("Choose a sample and run AI Vision to create a personal text style. Live AI requires the secure backend.") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
     var androidApplyStatus by remember { mutableStateOf("System font scale has not been applied yet.") }
     var systemWriteAllowed by remember { mutableStateOf(Settings.System.canWrite(context)) }
@@ -293,16 +304,7 @@ private fun LumaveyraApp(context: Context) {
                     enabled = readerDraft.isNotBlank()
                 ) { Text("Open reading view") }
                 if (readerOpen && readerDraft.isNotBlank()) {
-                    val readerBackground = when {
-                        settings.warmth >= 50 -> Color(0xFFFFF0D5)
-                        settings.contrast >= 2 -> Color.White
-                        else -> Color(0xFFEAF0F8)
-                    }
-                    val readerForeground = when {
-                        settings.contrast == 0 -> Color(0xFF536174)
-                        settings.contrast == 1 -> Color(0xFF26364A)
-                        else -> Color(0xFF050B14)
-                    }
+                    val (readerBackground, readerForeground) = visionPalette(visionTextStyle.filter)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = readerBackground),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
@@ -323,14 +325,10 @@ private fun LumaveyraApp(context: Context) {
                                     text = readerDraft,
                                     color = readerForeground,
                                     fontSize = settings.text.sp,
-                                    fontWeight = when (settings.definition) {
-                                        0 -> FontWeight.Normal
-                                        1 -> FontWeight.Medium
-                                        2 -> FontWeight.SemiBold
-                                        else -> FontWeight.Bold
-                                    },
-                                    letterSpacing = (settings.tracking * 0.25f).sp,
-                                    lineHeight = (settings.text + 9 + settings.spacing * 2).sp
+                                    fontFamily = visionFont(visionTextStyle.font),
+                                    fontWeight = visionWeight(visionTextStyle.weight),
+                                    letterSpacing = (visionTextStyle.tracking * 0.35f).sp,
+                                    lineHeight = (settings.text + 8 + visionTextStyle.leading * 4 + settings.spacing * 2).sp
                                 )
                             }
                         }
@@ -342,6 +340,84 @@ private fun LumaveyraApp(context: Context) {
                 } else {
                     Text("Your reading view will use the settings currently selected in Personal Display Studio.", style = MaterialTheme.typography.bodySmall)
                 }
+            }
+
+            SectionCard("4. VISIONTEXT — WORD & LETTER DESIGN", "This is the new LUMAVEYRA text engine. It re-renders text inside LUMAVEYRA with different letterforms, weight, spacing and colour treatments — not just Android font scaling. You can also send selected text here from compatible apps using Android's text selection menu.") {
+                OutlinedTextField(
+                    value = visionTextDraft,
+                    onValueChange = { visionTextDraft = it },
+                    label = { Text("Text to redesign") },
+                    placeholder = { Text("Type or paste a word, sentence or passage…") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 5
+                )
+                Text("LETTERFORM", color = blue, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Sans", "Serif", "Mono", "Script").forEachIndexed { i, label ->
+                        OutlinedButton(onClick = { visionTextStyle = visionTextStyle.copy(font = i) }, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, if (visionTextStyle.font == i) blue else Color.Gray)) { Text(label) }
+                    }
+                }
+                Text("WORD FILTER", color = blue, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("Natural", "Night", "Warm paper", "High contrast", "Blue calm").forEachIndexed { i, label ->
+                        OutlinedButton(onClick = { visionTextStyle = visionTextStyle.copy(filter = i) }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, if (visionTextStyle.filter == i) blue else Color.Gray)) { Text(if (visionTextStyle.filter == i) "✓  $label" else label, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+                Text("LETTER WEIGHT: ${listOf("Regular", "Medium", "Bold")[visionTextStyle.weight]}")
+                Slider(visionTextStyle.weight.toFloat(), { visionTextStyle = visionTextStyle.copy(weight = it.toInt()) }, valueRange = 0f..2f, steps = 1)
+                Text("LETTER SPACING: ${visionTextStyle.tracking}")
+                Slider(visionTextStyle.tracking.toFloat(), { visionTextStyle = visionTextStyle.copy(tracking = it.toInt()) }, valueRange = 0f..4f, steps = 3)
+                Text("LINE AIR / SPACING: ${visionTextStyle.leading}")
+                Slider(visionTextStyle.leading.toFloat(), { visionTextStyle = visionTextStyle.copy(leading = it.toInt()) }, valueRange = 0f..3f, steps = 2)
+                VisionTextPreview(visionTextDraft, visionTextStyle, settings.text)
+                Button(onClick = {
+                    readerDraft = visionTextDraft
+                    readerOpen = visionTextDraft.isNotBlank()
+                }, modifier = Modifier.fillMaxWidth(), enabled = visionTextDraft.isNotBlank()) { Text("Apply this design in LUMAVEYRA Reader") }
+                OutlinedButton(onClick = {
+                    visionTextStyle = VisionTextStyle()
+                    visionAiStatus = "Text design reset."
+                }, modifier = Modifier.fillMaxWidth()) { Text("Reset word design") }
+                Button(
+                    onClick = {
+                        if (visionTextDraft.isNotBlank() && !aiBusy && BuildConfig.VISION_AI_ENDPOINT.isNotBlank()) {
+                            aiBusy = true
+                            visionAiStatus = "AI is analysing your sample and visual preferences…"
+                            val sample = visionTextDraft.take(1200)
+                            scope.launch {
+                                try {
+                                    val response = AiVisionClient.ask(
+                                        "Design an individual digital text presentation for this user-provided sample: " + sample +
+                                        ". User preferences: font style index ${visionTextStyle.font}, filter index ${visionTextStyle.filter}, weight ${visionTextStyle.weight}, letter spacing ${visionTextStyle.tracking}, line spacing ${visionTextStyle.leading}. Return ONLY valid JSON with integer fields font (0 sans, 1 serif, 2 monospace, 3 cursive), filter (0 natural, 1 night, 2 warm paper, 3 high contrast, 4 blue calm), weight (0 regular, 1 medium, 2 bold), tracking (0-4), leading (0-3), and a short reason string. Do not diagnose eyesight.",
+                                        settings.encode()
+                                    )
+                                    val start = response.indexOf('{')
+                                    val end = response.lastIndexOf('}')
+                                    if (start >= 0 && end > start) {
+                                        val json = JSONObject(response.substring(start, end + 1))
+                                        visionTextStyle = VisionTextStyle(
+                                            json.optInt("font", visionTextStyle.font).coerceIn(0, 3),
+                                            json.optInt("filter", visionTextStyle.filter).coerceIn(0, 4),
+                                            json.optInt("weight", visionTextStyle.weight).coerceIn(0, 2),
+                                            json.optInt("tracking", visionTextStyle.tracking).coerceIn(0, 4),
+                                            json.optInt("leading", visionTextStyle.leading).coerceIn(0, 3)
+                                        )
+                                        visionAiStatus = "AI design applied. " + json.optString("reason", "Compare the new text treatment and adjust it to your preference.")
+                                    } else {
+                                        visionAiStatus = "AI suggestion received but could not be applied automatically: " + response.take(500)
+                                    }
+                                } catch (e: Exception) {
+                                    visionAiStatus = "AI design is unavailable: ${e.message ?: "connection error"}. Manual text filters still work."
+                                } finally { aiBusy = false }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = visionTextDraft.isNotBlank() && !aiBusy && BuildConfig.VISION_AI_ENDPOINT.isNotBlank()
+                ) { Text(if (aiBusy) "AI designing text…" else "Create my AI text design") }
+                Text(if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) "AI CONNECTION NOT CONFIGURED — manual text design works now. Live personalised AI styling requires deployment of the secure backend and provider configuration." else visionAiStatus, color = if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) irisAmber else ink)
+                Text("Share selected text from another app and choose LUMAVEYRA to open it here. Android does not permit an ordinary app to redraw text inside unrelated apps; this reader applies your design to the text opened in LUMAVEYRA.", style = MaterialTheme.typography.bodySmall)
             }
 
             SectionCard("4. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
@@ -463,6 +539,39 @@ private fun PreviewPanel(s: VisionSettings) {
             Text("Your screen, your way.", fontSize = s.text.sp, fontWeight = when (maxOf(s.definition, s.sharpness)) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8).sp)
             Text("This sample changes as you adjust text size, spacing, contrast, warmth, definition and letter spacing. Compare the character shapes at your normal viewing distance.", fontSize = (s.text - 2).sp, fontWeight = when (maxOf(s.definition, s.sharpness)) { 0 -> FontWeight.Normal; 1 -> FontWeight.Medium; 2 -> FontWeight.SemiBold; else -> FontWeight.Bold }, letterSpacing = (s.tracking * 0.25f).sp, color = textColor, lineHeight = (s.text + 8 + s.spacing * 2).sp)
             Text(if (s.motion) "Reduced motion preview is selected." else "Standard motion preview.", color = textColor, fontSize = 12.sp)
+        }
+    }
+}
+ 
+private fun visionFont(index: Int): FontFamily = when (index) {
+    1 -> FontFamily.Serif
+    2 -> FontFamily.Monospace
+    3 -> FontFamily.Cursive
+    else -> FontFamily.SansSerif
+}
+
+private fun visionWeight(index: Int): FontWeight = when (index) {
+    0 -> FontWeight.Normal
+    2 -> FontWeight.Bold
+    else -> FontWeight.Medium
+}
+
+private fun visionPalette(index: Int): Pair<Color, Color> = when (index) {
+    1 -> Color(0xFF101722) to Color(0xFFF4F7FF)
+    2 -> Color(0xFFFFF0D6) to Color(0xFF30271C)
+    3 -> Color(0xFF000000) to Color(0xFFFFFF00)
+    4 -> Color(0xFFEAF5FF) to Color(0xFF123B63)
+    else -> Color(0xFFF7F9FD) to Color(0xFF172438)
+}
+
+@Composable
+private fun VisionTextPreview(sample: String, style: VisionTextStyle, baseSize: Int) {
+    val (background, foreground) = visionPalette(style.filter)
+    Card(colors = CardDefaults.cardColors(containerColor = background), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("LIVE WORD RENDERING PREVIEW", color = foreground, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, style = MaterialTheme.typography.labelSmall)
+            Text(sample.ifBlank { "Your words appear here as you type." }, color = foreground, fontSize = baseSize.sp, fontFamily = visionFont(style.font), fontWeight = visionWeight(style.weight), letterSpacing = (style.tracking * 0.35f).sp, lineHeight = (baseSize + 8 + style.leading * 4).sp)
+            Text("Aa  Bb  Cc  Dd  Ee  Ff  Gg  1lI  0O", color = foreground, fontSize = (baseSize - 2).coerceAtLeast(12).sp, fontFamily = visionFont(style.font), fontWeight = visionWeight(style.weight), letterSpacing = (style.tracking * 0.35f).sp)
         }
     }
 }
