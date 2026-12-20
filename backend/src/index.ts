@@ -139,11 +139,11 @@ export default {
           messages: [
             {
               role: "system",
-              content: "You create an app-local reading-comfort preference profile for LUMAVEYRA. This is not an eye test, eyesight measurement, diagnosis or medical prescription. Use the assessment answers only as comfort preferences. Return only one valid JSON object with keys settings and explanation. settings must contain integer text (14-30), spacing (0-4), contrast (0-3), warmth (0-100), definition (0-3), tracking (0-4), sharpness (0-3), and boolean motion. Prefer gradual, comfortable settings, not extreme values. Do not claim to change Android or other apps.",
+              content: "You create an app-local reading-comfort preference profile for LUMAVEYRA. This is not an eye test, eyesight measurement, diagnosis or medical prescription. Use the assessment answers only as comfort preferences. Return only one valid JSON object with keys settings and explanation. settings must contain integer text (14-30), spacing (0-4), contrast (0-3), warmth (0-100), definition (0-3), tracking (0-4), sharpness (0-3), edgeBoost (0-4), weightBoost (0-4), characterGap (0-4), lineGap (0-4), filterMode (0-4), and boolean motion and focusMode. Use filterMode 0 neutral, 1 warm, 2 soft amber, 3 cool blue, 4 greyscale-style. Prefer gradual, comfortable settings, not extreme values. Do not claim to change Android or other apps.",
             },
             {
               role: "user",
-              content: 'Create the best starting display profile from these responses: ' + JSON.stringify(selected) + '. Return JSON only with settings and explanation keys. Example shape: { "settings": { "text": 19, "spacing": 2, "contrast": 2, "warmth": 0, "motion": false, "definition": 2, "tracking": 1, "sharpness": 2 }, "explanation": "Short explanation" }',
+              content: 'Create the best starting display profile from these responses: ' + JSON.stringify(selected) + '. Return JSON only with settings and explanation keys. Example shape: { "settings": { "text": 19, "spacing": 2, "contrast": 2, "warmth": 0, "motion": false, "definition": 2, "tracking": 1, "sharpness": 2, "edgeBoost": 2, "weightBoost": 2, "characterGap": 1, "lineGap": 2, "focusMode": false, "filterMode": 0 }, "explanation": "Short explanation" }',
             },
           ],
           max_completion_tokens: 400,
@@ -173,6 +173,12 @@ export default {
           definition: bounded("definition", 0, 3),
           tracking: bounded("tracking", 0, 4),
           sharpness: bounded("sharpness", 0, 3),
+          edgeBoost: bounded("edgeBoost", 0, 4),
+          weightBoost: bounded("weightBoost", 0, 4),
+          characterGap: bounded("characterGap", 0, 4),
+          lineGap: bounded("lineGap", 0, 4),
+          filterMode: bounded("filterMode", 0, 4),
+          focusMode: typeof s.focusMode === "boolean" ? s.focusMode : null,
           motion: typeof s.motion === "boolean" ? s.motion : null,
         };
         if (Object.values(settings).some(value => value === null)) throw new Error("Invalid profile values.");
