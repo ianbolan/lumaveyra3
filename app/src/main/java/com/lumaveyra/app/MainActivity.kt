@@ -425,14 +425,6 @@ private fun LumaveyraApp(context: Context) {
                 Text("• Confirm no third-party app is represented as being universally restyled.")
             }
 
-, "Use these checks to record what works on your Galaxy S22.") {
-                Text("• Complete the assessment and retake it with different answers.")
-                Text("• Change every slider and confirm the preview visibly changes.")
-                Text("• Save a profile, change settings, then apply the saved profile.")
-                Text("• Enable the accessibility service and switch between apps; return and refresh.")
-                Text("• Try the guide with questions about text size, glare, contrast and spacing.")
-                Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
-            }
             Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF00D9FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Your visual preferences and profiles are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FB2C8))
             Spacer(Modifier.height(18.dp))
