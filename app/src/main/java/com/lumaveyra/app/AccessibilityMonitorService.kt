@@ -34,7 +34,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             if (prefs.getBoolean("live_text_overlay", false)) refreshLiveTextOverlay()
             else removeLiveTextOverlay()
         }
-        if (key == "ai_text_enhancement_strength" || key == "ai_text_enhancement") refreshLiveTextOverlay()
+        if (key == "ai_text_enhancement" || key == "ai_text_enhancement_strength") refreshLiveTextOverlay()
     }
 
     override fun onServiceConnected() {
@@ -103,7 +103,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         liveTextView = body
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(body, ScrollView.LayoutParams(-1, -2))
+            addView(body, FrameLayout.LayoutParams(-1, -2))
         }
         val close = Button(this).apply {
             text = "Hide"
@@ -187,7 +187,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         liveTextView?.apply {
             text = extracted
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f + (strength * 0.06f))
-            setTypeface(typeface, if (strength >= 75) Typeface.BOLD else if (strength >= 35) Typeface.BOLD else Typeface.NORMAL)
+            setTypeface(typeface, if (strength >= 35) Typeface.BOLD else Typeface.NORMAL)
             letterSpacing = 0.015f + strength / 10000f
         }
     }
