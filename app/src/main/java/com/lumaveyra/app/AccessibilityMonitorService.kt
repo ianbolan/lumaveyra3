@@ -20,7 +20,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private val prefs by lazy { getSharedPreferences("lumaveyra_beta", MODE_PRIVATE) }
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "clarity_filter") updateTintOverlay()
-        if (key == "reader_capture_request" && prefs.getBoolean("reader_capture_request", false)) captureVisibleTextForReader()
+        // Capture waits for the next foreground app, not the LUMAVEYRA screen.
     }
 
     override fun onServiceConnected() {
@@ -111,6 +111,9 @@ class AccessibilityMonitorService : AccessibilityService() {
             event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             prefs.edit().putString("last_app", pkg)
                 .putLong("last_app_time", System.currentTimeMillis()).apply()
+            if (pkg != packageName && prefs.getBoolean("reader_capture_request", false)) {
+                captureVisibleTextForReader()
+            }
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ||
