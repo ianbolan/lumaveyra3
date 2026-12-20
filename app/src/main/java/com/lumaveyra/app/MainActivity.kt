@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -113,6 +114,8 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var aiQuestion by rememberSaveable { mutableStateOf("") }
     var aiReply by remember { mutableStateOf("Hi, I’m Lumaveyra Guide. Ask me about reading comfort, contrast, spacing, glare or the settings in this beta. This guidance works offline; live online AI is not connected yet.") }
     var showAssessment by rememberSaveable { mutableStateOf(false) }
+    var readerDraft by rememberSaveable { mutableStateOf("") }
+    var readerOpen by rememberSaveable { mutableStateOf(false) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
     val accent = blue
@@ -277,7 +280,74 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 OutlinedButton(onClick = { settings = VisionSettings() }, modifier = Modifier.fillMaxWidth()) { Text("Reset adjustments") }
             }
 
-            SectionCard("3. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
+            SectionCard("3. INTELLIGENT READING MODE", "Paste or type text you want to read. LUMAVEYRA presents it in a clean, selectable reading view using your current display preferences. Text stays on this device.") {
+                OutlinedTextField(
+                    value = readerDraft,
+                    onValueChange = { readerDraft = it },
+                    label = { Text("Paste or type text to read") },
+                    placeholder = { Text("Add an article extract, message or other text…") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 4,
+                    maxLines = 8
+                )
+                Button(
+                    onClick = { readerOpen = readerDraft.isNotBlank() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = readerDraft.isNotBlank()
+                ) { Text("Open reading view") }
+                if (readerOpen && readerDraft.isNotBlank()) {
+                    val readerBackground = when {
+                        settings.warmth >= 50 -> Color(0xFFFFF0D5)
+                        settings.contrast >= 2 -> Color.White
+                        else -> Color(0xFFEAF0F8)
+                    }
+                    val readerForeground = when {
+                        settings.contrast == 0 -> Color(0xFF536174)
+                        settings.contrast == 1 -> Color(0xFF26364A)
+                        else -> Color(0xFF050B14)
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = readerBackground),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding((18 + settings.spacing * 3).dp),
+                            verticalArrangement = Arrangement.spacedBy((10 + settings.spacing * 2).dp)
+                        ) {
+                            Text(
+                                "LUMAVEYRA READER",
+                                color = Color(0xFF087E9A),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelMedium,
+                                letterSpacing = 1.5.sp
+                            )
+                            SelectionContainer {
+                                Text(
+                                    text = readerDraft,
+                                    color = readerForeground,
+                                    fontSize = settings.text.sp,
+                                    fontWeight = when (settings.definition) {
+                                        0 -> FontWeight.Normal
+                                        1 -> FontWeight.Medium
+                                        2 -> FontWeight.SemiBold
+                                        else -> FontWeight.Bold
+                                    },
+                                    letterSpacing = (settings.tracking * 0.25f).sp,
+                                    lineHeight = (settings.text + 9 + settings.spacing * 2).sp
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { readerOpen = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Close reading view") }
+                } else {
+                    Text("Your reading view will use the settings currently selected in Personal Display Studio.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            SectionCard("4. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     if (profileName.isNotBlank()) {
@@ -302,7 +372,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("4. LUMAVEYRA GUIDE", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
+            SectionCard("5. LUMAVEYRA GUIDE", "Ask for help choosing settings. Offline guidance is available now. Online generative AI requires a secure service connection and is not active in this build.") {
                 Text("AI connection: Offline guidance available", color = blue, fontWeight = FontWeight.Bold)
                 OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
@@ -314,7 +384,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text(aiReply, color = ink)
             }
 
-            SectionCard("5. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
+            SectionCard("6. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
                 Text("Last detected app: $lastApp", color = ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("I want to enable the Android service", Modifier.weight(1f))
@@ -330,7 +400,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
             }
 
-            SectionCard("6. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
+            SectionCard("7. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
                 Text("• Complete the assessment and retake it with different answers.")
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
