@@ -87,12 +87,23 @@ private val questions = listOf(
     AssessmentQuestion("Letter spacing", listOf("Tight spacing is clearest", "Balanced spacing is clearest", "Wider spacing is clearest", "No strong preference"))
 )
 
-private data class VisionSettings(val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0, val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0, val sharpness: Int = 1) {
-    fun encode() = "$text,$spacing,$contrast,$warmth,$motion,$definition,$tracking,$sharpness"
+private data class VisionSettings(
+    val text: Int = 18, val spacing: Int = 1, val contrast: Int = 1, val warmth: Int = 0,
+    val motion: Boolean = false, val definition: Int = 1, val tracking: Int = 0, val sharpness: Int = 1,
+    val edgeBoost: Int = 2, val weightBoost: Int = 2, val characterGap: Int = 1,
+    val lineGap: Int = 2, val focusMode: Boolean = false, val filterMode: Int = 0
+) {
+    fun encode() = "$text,$spacing,$contrast,$warmth,$motion,$definition,$tracking,$sharpness,$edgeBoost,$weightBoost,$characterGap,$lineGap,$focusMode,$filterMode"
     companion object {
         fun decode(raw: String?): VisionSettings = try {
             val p = raw!!.split(",")
-            VisionSettings(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean(), p.getOrNull(5)?.toInt() ?: 1, p.getOrNull(6)?.toInt() ?: 0, p.getOrNull(7)?.toInt() ?: 1)
+            VisionSettings(
+                p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBoolean(),
+                p.getOrNull(5)?.toInt() ?: 1, p.getOrNull(6)?.toInt() ?: 0, p.getOrNull(7)?.toInt() ?: 1,
+                p.getOrNull(8)?.toInt() ?: 2, p.getOrNull(9)?.toInt() ?: 2,
+                p.getOrNull(10)?.toInt() ?: 1, p.getOrNull(11)?.toInt() ?: 2,
+                p.getOrNull(12)?.toBoolean() ?: false, p.getOrNull(13)?.toInt() ?: 0
+            )
         } catch (_: Exception) { VisionSettings() }
     }
 }
@@ -237,7 +248,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                                                 val profile = AiClient.recommend(BuildConfig.AI_BASE_URL, completedAnswers)
                                                 settings = VisionSettings(
                                                     profile.text, profile.spacing, profile.contrast, profile.warmth,
-                                                    profile.motion, profile.definition, profile.tracking, profile.sharpness
+                                                    profile.motion, profile.definition, profile.tracking, profile.sharpness,
+                                                    profile.edgeBoost, profile.weightBoost, profile.characterGap,
+                                                    profile.lineGap, profile.focusMode, profile.filterMode
                                                 )
                                                 recommendation = "Your AI-personalised starting profile is ready. You can change every setting in the Personal Display Studio.\n\n${profile.explanation}\n\nThis is a reading-comfort preference profile, not an eyesight measurement or prescription."
                                             } catch (_: Exception) {
@@ -320,35 +333,35 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 
             SectionCard("3. AI TEXT CLARITY & FOCUS", "Fine-tune how text is presented in LUMAVEYRA and its adapted reader. These controls improve presentation; they cannot recover detail that is absent from a severely blurred image.") {
-                var edgeBoost by remember { mutableIntStateOf(prefs.getInt("clarity_edge", 2)) }
-                var weightBoost by remember { mutableIntStateOf(prefs.getInt("clarity_weight", 2)) }
-                var characterGap by remember { mutableIntStateOf(prefs.getInt("clarity_character_gap", 1)) }
-                var lineGap by remember { mutableIntStateOf(prefs.getInt("clarity_line_gap", 2)) }
-                var focusMode by remember { mutableStateOf(prefs.getBoolean("clarity_focus", false)) }
-                var filterMode by remember { mutableIntStateOf(prefs.getInt("clarity_filter", 0)) }
+                val edgeBoost = settings.edgeBoost
+                val weightBoost = settings.weightBoost
+                val characterGap = settings.characterGap
+                val lineGap = settings.lineGap
+                val focusMode = settings.focusMode
+                val filterMode = settings.filterMode
                 LaunchedEffect(edgeBoost, weightBoost, characterGap, lineGap, focusMode, filterMode) {
                     prefs.edit().putInt("clarity_edge", edgeBoost).putInt("clarity_weight", weightBoost)
                         .putInt("clarity_character_gap", characterGap).putInt("clarity_line_gap", lineGap)
                         .putBoolean("clarity_focus", focusMode).putInt("clarity_filter", filterMode).apply()
                 }
                 Text("Edge emphasis: $edgeBoost / 4")
-                Slider(edgeBoost.toFloat(), { edgeBoost = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Slider(edgeBoost.toFloat(), { settings = settings.copy(edgeBoost = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Text weight: " + listOf("Light", "Regular", "Medium", "Semi-bold", "Bold")[weightBoost])
-                Slider(weightBoost.toFloat(), { weightBoost = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Slider(weightBoost.toFloat(), { settings = settings.copy(weightBoost = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Character separation: $characterGap")
-                Slider(characterGap.toFloat(), { characterGap = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Slider(characterGap.toFloat(), { settings = settings.copy(characterGap = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Reading line spacing: $lineGap")
-                Slider(lineGap.toFloat(), { lineGap = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Slider(lineGap.toFloat(), { settings = settings.copy(lineGap = it.toInt()) }, valueRange = 0f..4f, steps = 3)
                 Text("Visual filter")
                 listOf("Neutral", "Warm", "Soft amber", "Cool blue", "Greyscale-style").forEachIndexed { index, label ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = filterMode == index, onClick = { filterMode = index })
+                        androidx.compose.material3.RadioButton(selected = filterMode == index, onClick = { settings = settings.copy(filterMode = index) })
                         Text(label)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Reading focus guide", Modifier.weight(1f))
-                    Switch(focusMode, { focusMode = it })
+                    Switch(focusMode, { settings = settings.copy(focusMode = it) })
                 }
                 val sampleBackground = when (filterMode) {
                     1 -> Color(0xFFFFF0D8)
@@ -373,7 +386,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("When the accessibility assistant is active, your selected warm, amber or blue tint can be applied as a light, touch-through screen overlay across supported apps. This is not a universal deblurring filter.", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("4. INTELLIGENT READING MODE", "Paste or type text you want to read. LUMAVEYRA presents it in a clean, selectable reading view using your current display preferences. Text stays on this device.") {
+            SectionCard("4. INTELLIGENT READING MODE", "Paste text or explicitly capture visible text exposed by a supported app. Captured text is processed locally, excludes password fields and stays on this device. Review it before opening the adapted reader.") {
                 OutlinedTextField(
                     value = readerDraft,
                     onValueChange = { readerDraft = it },
@@ -383,6 +396,16 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     minLines = 4,
                     maxLines = 8
                 )
+                OutlinedButton(onClick = {
+                    prefs.edit().putBoolean("reader_capture_request", true)
+                        .putString("reader_capture_status", "Capture requested. Return to the app you want to read, then come back and load the captured text.")
+                        .apply()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Capture visible text from another app") }
+                OutlinedButton(onClick = {
+                    val captured = prefs.getString("reader_snapshot", "").orEmpty()
+                    if (captured.isNotBlank()) readerDraft = captured
+                }, modifier = Modifier.fillMaxWidth()) { Text("Load captured text into reader") }
+                Text(prefs.getString("reader_capture_status", "Capture is manual and only starts when you press the button above.") ?: "", style = MaterialTheme.typography.bodySmall)
                 Button(
                     onClick = { readerOpen = readerDraft.isNotBlank() },
                     modifier = Modifier.fillMaxWidth(),
@@ -419,14 +442,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                                     text = readerDraft,
                                     color = readerForeground,
                                     fontSize = settings.text.sp,
-                                    fontWeight = when (settings.definition) {
-                                        0 -> FontWeight.Normal
-                                        1 -> FontWeight.Medium
-                                        2 -> FontWeight.SemiBold
-                                        else -> FontWeight.Bold
-                                    },
-                                    letterSpacing = (settings.tracking * 0.25f).sp,
-                                    lineHeight = (settings.text + 9 + settings.spacing * 2).sp
+                                    fontWeight = listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)[settings.weightBoost],
+                                    letterSpacing = ((settings.tracking * 0.25f) + (settings.characterGap * 0.2f)).sp,
+                                    lineHeight = (settings.text + 9 + settings.spacing * 2 + settings.lineGap * 2).sp
                                 )
                             }
                         }
