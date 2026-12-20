@@ -3,22 +3,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#101B30" android:pathData="M0,0h108v108h-108z"/>
-    <!-- Smartphone silhouette -->
-    <path android:fillColor="#1A3556" android:strokeColor="#48D9D0" android:strokeWidth="3" android:pathData="M29,5h50a9,9 0,0 1,9 9v80a9,9 0,0 1,-9 9h-50a9,9 0,0 1,-9 -9v-80a9,9 0,0 1,9 -9z"/>
-    <path android:fillColor="#0B1425" android:pathData="M30,16h48v66h-48z"/>
-    <path android:fillColor="#74D8DF" android:pathData="M45,10h18v2h-18z"/>
-    <path android:fillColor="#C58A52" android:pathData="M50,91a4,4 0,1 0,8 0a4,4 0,1 0,-8 0"/>
-    <!-- Focus rays and optical framing -->
-    <path android:fillColor="#568BB9" android:pathData="M11,35h8v3h-5v5h-3zM89,35h8v8h-3v-5h-5zM11,65h3v5h5v3h-8zM94,65h3v8h-8v-3h5z"/>
-    <path android:fillColor="#16B8B0" android:pathData="M54,24C37,24 25,37 17,52C25,67 37,80 54,80C71,80 83,67 91,52C83,37 71,24 54,24z"/>
-    <path android:fillColor="#EAF4FF" android:pathData="M54,31C41,31 31,41 25,52C31,63 41,73 54,73C67,73 77,63 83,52C77,41 67,31 54,31z"/>
-    <!-- Iris rings: brown, amber, hazel, green, blue -->
-    <path android:fillColor="#4A2B1A" android:pathData="M54,33a19,19 0,1 0,0 38a19,19 0,1 0,0 -38"/>
-    <path android:fillColor="#C58A52" android:pathData="M54,36a16,16 0,1 0,0 32a16,16 0,1 0,0 -32"/>
-    <path android:fillColor="#9A8B45" android:pathData="M54,39a13,13 0,1 0,0 26a13,13 0,1 0,0 -26"/>
-    <path android:fillColor="#4E8665" android:pathData="M54,42a10,10 0,1 0,0 20a10,10 0,1 0,0 -20"/>
-    <path android:fillColor="#568BB9" android:pathData="M54,45a7,7 0,1 0,0 14a7,7 0,1 0,0 -14"/>
-    <path android:fillColor="#101B30" android:pathData="M54,47a5,5 0,1 0,0 10a5,5 0,1 0,0 -10"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M47,41a3,3 0,1 0,0 6a3,3 0,1 0,0 -6"/>
+    <path android:fillColor="#050D1B" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#0B2540" android:strokeColor="#00D9FF" android:strokeWidth="1.5" android:pathData="M54,9a45,45 0,1 0,0 90a45,45 0,1 0,0 -90"/>
+    <path android:fillColor="#071321" android:strokeColor="#31A8FF" android:strokeWidth="1" android:pathData="M54,16a38,38 0,1 0,0 76a38,38 0,1 0,0 -76"/>
+    <path android:fillColor="#EAF7FF" android:strokeColor="#B9D4E8" android:strokeWidth="1.5" android:pathData="M8,54C20,34 36,23 54,23C72,23 88,34 100,54C88,74 72,85 54,85C36,85 20,74 8,54Z"/>
+    <path android:fillColor="#10243B" android:pathData="M15,54C26,38 39,30 54,30C69,30 82,38 93,54C82,70 69,78 54,78C39,78 26,70 15,54Z"/>
+    <path android:fillColor="#4A2B1A" android:pathData="M54,31a23,23 0,1 0,0 46a23,23 0,1 0,0 -46"/>
+    <path android:fillColor="#FFB84D" android:pathData="M54,34a20,20 0,1 0,0 40a20,20 0,1 0,0 -40"/>
+    <path android:fillColor="#A6A044" android:pathData="M54,37a17,17 0,1 0,0 34a17,17 0,1 0,0 -34"/>
+    <path android:fillColor="#37D69A" android:pathData="M54,40a14,14 0,1 0,0 28a14,14 0,1 0,0 -28"/>
+    <path android:fillColor="#31A8FF" android:pathData="M54,43a11,11 0,1 0,0 22a11,11 0,1 0,0 -22"/>
+    <path android:fillColor="#071321" android:pathData="M54,46a8,8 0,1 0,0 16a8,8 0,1 0,0 -16"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M47,40a4,4 0,1 0,0 8a4,4 0,1 0,0 -8"/>
+    <path android:fillColor="#00D9FF" android:pathData="M5,51h8v2h-8zM95,51h8v2h-8zM53,5h2v8h-2zM53,95h2v8h-2z"/>
 </vector>
