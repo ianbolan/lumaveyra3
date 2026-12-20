@@ -125,6 +125,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var aiQuestion by rememberSaveable { mutableStateOf("") }
     var aiReply by remember { mutableStateOf(if (BuildConfig.AI_BASE_URL.isBlank()) "Offline guidance is ready. Connect the Cloudflare backend URL in the build configuration to enable live AI." else "LUMAVEYRA Guide is connected to the AI service. Ask about reading comfort, contrast, spacing or your display settings.") }
     var aiBusy by remember { mutableStateOf(false) }
+    var profileAiBusy by remember { mutableStateOf(false) }
     val aiScope = rememberCoroutineScope()
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var readerDraft by rememberSaveable { mutableStateOf("") }
@@ -220,13 +221,33 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                             onClick = {
                                 if (answers.size > questionIndex) answers[questionIndex] = index else answers.add(index)
                                 if (questionIndex < questions.lastIndex) questionIndex++ else {
-                                    val result = buildRecommendation(answers.toList())
-                                    settings = recommendedSettings(answers.toList())
+                                    val completedAnswers = answers.toList()
+                                    val result = buildRecommendation(completedAnswers)
+                                    settings = recommendedSettings(completedAnswers)
                                     recommendation = result
                                     prefs.edit().putString("recommendation", result).putBoolean("assessment_done", true).apply()
                                     assessmentDone = true
                                     showAssessment = false
                                     questionIndex = 0
+                                    if (BuildConfig.AI_BASE_URL.isNotBlank()) {
+                                        profileAiBusy = true
+                                        recommendation = "$result\n\nLUMAVEYRA AI is creating your personalised starting profile…"
+                                        aiScope.launch {
+                                            try {
+                                                val profile = AiClient.recommend(BuildConfig.AI_BASE_URL, completedAnswers)
+                                                settings = VisionSettings(
+                                                    profile.text, profile.spacing, profile.contrast, profile.warmth,
+                                                    profile.motion, profile.definition, profile.tracking, profile.sharpness
+                                                )
+                                                recommendation = "Your AI-personalised starting profile is ready. You can change every setting in the Personal Display Studio.\n\n${profile.explanation}\n\nThis is a reading-comfort preference profile, not an eyesight measurement or prescription."
+                                            } catch (_: Exception) {
+                                                recommendation = "$result\n\nLive AI profile generation was unavailable. Your on-device starting profile remains applied."
+                                            } finally {
+                                                prefs.edit().putString("recommendation", recommendation).apply()
+                                                profileAiBusy = false
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -241,6 +262,11 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     Text(if (assessmentDone) "Assessment completed. You can repeat it at any time." else "Not completed yet.")
                     Button(onClick = { answers.clear(); questionIndex = 0; showAssessment = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (assessmentDone) "Retake assessment" else "Start assessment")
+                    }
+                    if (profileAiBusy) {
+                        Text("AI PERSONALISATION  •  CREATING YOUR PROFILE", color = blue, fontWeight = FontWeight.Bold)
+                    } else if (BuildConfig.AI_BASE_URL.isBlank()) {
+                        Text("Offline profile mode: your starting settings are calculated on this device. Connect the backend to enable AI-generated profiles.", color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(recommendation, color = ink)
                 }
