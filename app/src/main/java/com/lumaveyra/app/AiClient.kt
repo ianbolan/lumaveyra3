@@ -16,6 +16,12 @@ internal data class AiProfileSuggestion(
     val definition: Int,
     val tracking: Int,
     val sharpness: Int,
+    val edgeBoost: Int,
+    val weightBoost: Int,
+    val characterGap: Int,
+    val lineGap: Int,
+    val focusMode: Boolean,
+    val filterMode: Int,
     val explanation: String
 )
 
@@ -52,12 +58,20 @@ internal object AiClient {
                     definition = values.getInt("definition"),
                     tracking = values.getInt("tracking"),
                     sharpness = values.getInt("sharpness"),
+                    edgeBoost = values.getInt("edgeBoost"),
+                    weightBoost = values.getInt("weightBoost"),
+                    characterGap = values.getInt("characterGap"),
+                    lineGap = values.getInt("lineGap"),
+                    focusMode = values.getBoolean("focusMode"),
+                    filterMode = values.getInt("filterMode"),
                     explanation = response.optString("explanation")
                 )
                 require(suggestion.text in 14..30 && suggestion.spacing in 0..4 &&
                     suggestion.contrast in 0..3 && suggestion.warmth in 0..100 &&
                     suggestion.definition in 0..3 && suggestion.tracking in 0..4 &&
-                    suggestion.sharpness in 0..3) { "The AI profile values are outside supported limits." }
+                    suggestion.sharpness in 0..3 && suggestion.edgeBoost in 0..4 &&
+                    suggestion.weightBoost in 0..4 && suggestion.characterGap in 0..4 &&
+                    suggestion.lineGap in 0..4 && suggestion.filterMode in 0..4) { "The AI profile values are outside supported limits." }
                 suggestion
             } finally {
                 connection.disconnect()
