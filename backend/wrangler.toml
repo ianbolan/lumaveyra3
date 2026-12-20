@@ -1,0 +1,10 @@
+name = "lumaveyra-vision"
+main = "worker.js"
+compatibility_date = "2026-12-20"
+
+# Cloudflare edge rate limit: 20 requests per IP per 60 seconds.
+# Keep provider spending limits enabled as a second layer.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "817263"
+simple = { limit = 20, period = 60 }
