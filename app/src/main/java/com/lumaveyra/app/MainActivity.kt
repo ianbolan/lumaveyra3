@@ -318,7 +318,62 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 OutlinedButton(onClick = { settings = VisionSettings() }, modifier = Modifier.fillMaxWidth()) { Text("Reset adjustments") }
             }
 
-            SectionCard("3. INTELLIGENT READING MODE", "Paste or type text you want to read. LUMAVEYRA presents it in a clean, selectable reading view using your current display preferences. Text stays on this device.") {
+
+            SectionCard("3. AI TEXT CLARITY & FOCUS", "Fine-tune how text is presented in LUMAVEYRA and its adapted reader. These controls improve presentation; they cannot recover detail that is absent from a severely blurred image.") {
+                var edgeBoost by remember { mutableIntStateOf(prefs.getInt("clarity_edge", 2)) }
+                var weightBoost by remember { mutableIntStateOf(prefs.getInt("clarity_weight", 2)) }
+                var characterGap by remember { mutableIntStateOf(prefs.getInt("clarity_character_gap", 1)) }
+                var lineGap by remember { mutableIntStateOf(prefs.getInt("clarity_line_gap", 2)) }
+                var focusMode by remember { mutableStateOf(prefs.getBoolean("clarity_focus", false)) }
+                var filterMode by remember { mutableIntStateOf(prefs.getInt("clarity_filter", 0)) }
+                LaunchedEffect(edgeBoost, weightBoost, characterGap, lineGap, focusMode, filterMode) {
+                    prefs.edit().putInt("clarity_edge", edgeBoost).putInt("clarity_weight", weightBoost)
+                        .putInt("clarity_character_gap", characterGap).putInt("clarity_line_gap", lineGap)
+                        .putBoolean("clarity_focus", focusMode).putInt("clarity_filter", filterMode).apply()
+                }
+                Text("Edge emphasis: $edgeBoost / 4")
+                Slider(edgeBoost.toFloat(), { edgeBoost = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Text("Text weight: " + listOf("Light", "Regular", "Medium", "Semi-bold", "Bold")[weightBoost])
+                Slider(weightBoost.toFloat(), { weightBoost = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Text("Character separation: $characterGap")
+                Slider(characterGap.toFloat(), { characterGap = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Text("Reading line spacing: $lineGap")
+                Slider(lineGap.toFloat(), { lineGap = it.toInt() }, valueRange = 0f..4f, steps = 3)
+                Text("Visual filter")
+                listOf("Neutral", "Warm", "Soft amber", "Cool blue", "Greyscale-style").forEachIndexed { index, label ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(selected = filterMode == index, onClick = { filterMode = index })
+                        Text(label)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Reading focus guide", Modifier.weight(1f))
+                    Switch(focusMode, { focusMode = it })
+                }
+                val sampleBackground = when (filterMode) {
+                    1 -> Color(0xFFFFF0D8)
+                    2 -> Color(0xFFFFE6B8)
+                    3 -> Color(0xFFE5F1FF)
+                    4 -> Color(0xFFE8E8E8)
+                    else -> Color(0xFFF7F9FD)
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = sampleBackground)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("LIVE CLARITY SAMPLE", color = Color(0xFF087E9A), fontWeight = FontWeight.Bold)
+                        Text("Distinct characters. Comfortable reading. Focused lines.",
+                            color = Color(0xFF101820), fontSize = settings.text.sp,
+                            fontWeight = listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)[weightBoost],
+                            letterSpacing = (characterGap * 0.35f).sp,
+                            lineHeight = (settings.text + 8 + lineGap * 3).sp)
+                        if (focusMode) {
+                            Text("READING FOCUS  •  Keep your place one line at a time", color = Color(0xFF07506A), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text("Edge emphasis is a text-rendering preference in this app and reader, not a universal deblurring filter. The selected colour treatment previews here; system-wide colour changes depend on Android and Samsung accessibility features.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            SectionCard("4. INTELLIGENT READING MODE", "Paste or type text you want to read. LUMAVEYRA presents it in a clean, selectable reading view using your current display preferences. Text stays on this device.") {
                 OutlinedTextField(
                     value = readerDraft,
                     onValueChange = { readerDraft = it },
@@ -385,7 +440,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("4. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
+            SectionCard("5. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     if (profileName.isNotBlank()) {
@@ -410,7 +465,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("5. LUMAVEYRA GUIDE", "AI-powered reading-comfort guidance through the LUMAVEYRA Cloudflare backend, with offline fallback when the service is unavailable.") {
+            SectionCard("6. LUMAVEYRA GUIDE", "AI-powered reading-comfort guidance through the LUMAVEYRA Cloudflare backend, with offline fallback when the service is unavailable.") {
                 Text(
                     if (BuildConfig.AI_BASE_URL.isBlank()) "GUIDANCE ENGINE  •  OFFLINE MODE"
                     else if (aiBusy) "GUIDANCE ENGINE  •  CONNECTING"
@@ -446,8 +501,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text(aiReply, color = ink)
             }
 
-            SectionCard("6. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
+            SectionCard("7. Android accessibility assistant", "When enabled, LUMAVEYRA reads supported visible text locally to assess text availability for its adaptive reader. It never stores or uploads the words it sees, and it ignores password fields.") {
                 Text("Last detected app: $lastApp", color = ink)
+                Text("Visible text nodes detected: " + prefs.getInt("visible_text_nodes", 0), color = ink)
+                Text("Text observation: local only • no screen words uploaded", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("I want to enable the Android service", Modifier.weight(1f))
                     Switch(assistantEnabled, {
@@ -462,11 +519,13 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
             }
 
-            SectionCard("7. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
+            SectionCard("8. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
                 Text("• Complete the assessment and retake it with different answers.")
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
-                Text("• Enable the accessibility service and switch between apps; return and refresh.")
+                Text("• Enable the accessibility service and switch between supported apps; check local text-node detection.")
+                Text("• Try all Text Clarity controls and compare the live sample and reader view.")
+                Text("• Check that passwords and private screen text are not captured or uploaded.")
                 Text("• Try the guide with questions about text size, glare, contrast and spacing.")
                 Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
             }
