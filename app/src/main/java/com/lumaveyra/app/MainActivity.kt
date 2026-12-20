@@ -347,6 +347,18 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     Switch(aiTextEnhancement, { aiTextEnhancement = it })
                 }
                 Text("Enhancement strength: $enhancementStrength%")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Show enhanced text over other apps")
+                        Text("Displays a live, locally re-rendered text panel over supported apps. It does not replace original app text.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = prefs.getBoolean("live_text_overlay", false),
+                        onCheckedChange = { enabled ->
+                            prefs.edit().putBoolean("live_text_overlay", enabled).apply()
+                        }
+                    )
+                }
                 Slider(enhancementStrength.toFloat(), { enhancementStrength = it.toInt() }, valueRange = 0f..100f, steps = 19, enabled = aiTextEnhancement)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
