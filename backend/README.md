@@ -31,4 +31,4 @@ The GitHub Actions workflow `.github/workflows/deploy-ai-backend.yml` deploys th
 
 The API token must be allowed to deploy Workers. The Worker AI binding is declared in `wrangler.toml`.
 
-After the first deployment, copy the Worker HTTPS URL (for example, the URL ending in `.workers.dev`) into the GitHub repository variable `LUMAVEYRA_API_BASE_URL`. The Android build workflow injects that URL into the app at build time. Do not add API tokens or other credentials to this variable.
+After deployment, the workflow verifies the Worker health endpoint, saves the HTTPS Worker URL as the GitHub repository variable `LUMAVEYRA_API_BASE_URL`, and automatically triggers a fresh Android build with live AI enabled. Do not put API tokens or other credentials in this variable.
