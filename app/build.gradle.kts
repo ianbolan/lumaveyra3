@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -37,7 +39,7 @@ val generateVisionCoreLogo = tasks.register("generateVisionCoreLogo") {
     outputs.file(outputFile)
     doLast {
         val encodedLogo = visionCoreParts.joinToString("") { it.readText().trim() }
-        val logoBytes = java.util.Base64.getDecoder().decode(encodedLogo)
+        val logoBytes = Base64.getDecoder().decode(encodedLogo)
         outputFile.get().asFile.apply {
             parentFile.mkdirs()
             writeBytes(logoBytes)
