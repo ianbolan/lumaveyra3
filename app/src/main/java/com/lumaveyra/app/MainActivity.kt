@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 private val ink = Color(0xFF071321)
 private val blue = Color(0xFF00D9FF)
@@ -92,20 +94,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFFFFB84D), background = Color(0xFF050D1B), surface = Color(0xFF10243B), onPrimary = Color(0xFF03101D), onSecondary = Color(0xFF101B30), onBackground = Color(0xFFEAF7FF), onSurface = Color(0xFFEAF7FF))) {
-                LumaveyraApp(
-                    context = this,
-                    onOpenAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                )
+                LumaveyraApp(context = this)
             }
         }
     }
 }
 
 @Composable
-private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
+private fun LumaveyraApp(context: Context) {
     val prefs = remember { context.getSharedPreferences("lumaveyra_beta", Context.MODE_PRIVATE) }
     var settings by remember { mutableStateOf(VisionSettings.decode(prefs.getString("settings", null))) }
-    var lastApp by remember { mutableStateOf(prefs.getString("last_app", "Not detected yet") ?: "Not detected yet") }
     var questionIndex by rememberSaveable { mutableIntStateOf(0) }
     val answers = remember { mutableStateListOf<Int>() }
     var assessmentDone by rememberSaveable { mutableStateOf(prefs.getBoolean("assessment_done", false)) }
@@ -117,8 +115,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var readerDraft by rememberSaveable { mutableStateOf("") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
-    var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
-    var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
+    var androidApplyStatus by remember { mutableStateOf("System font scale has not been applied yet.") }
+    var systemWriteAllowed by remember { mutableStateOf(Settings.System.canWrite(context)) }
+    var aiBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val accent = blue
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
@@ -137,7 +137,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(174.dp)
                     )
-                    Text("VISION CORE EDITION  •  VERSION 1.1.2", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("VISUAL INTELLIGENCE EDITION  •  VERSION 1.2.0", color = Color(0xFF72E9FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
             }
             SectionCard("1. ADAPTIVE VISION ENGINE", "Personalised on-screen readability calibration. Compare the visual samples at your normal reading distance and choose what is clearest and most comfortable. This is not a clinical eye test or diagnosis.") {
@@ -381,23 +381,51 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text(aiReply, color = ink)
             }
 
-            SectionCard("6. Android accessibility assistant", "This service detects which app is in the foreground. It does not read screen text, tap controls, or send screen content anywhere.") {
-                Text("Last detected app: $lastApp", color = ink)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("I want to enable the Android service", Modifier.weight(1f))
-                    Switch(assistantEnabled, {
-                        assistantEnabled = it
-                        prefs.edit().putBoolean("assistant_requested", it).apply()
-                    })
-                }
-                Button(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) { Text("Open Android accessibility settings") }
-                Text("On Samsung phones, if Android says “Restricted setting”, first open Settings > Apps > Lumaveyra > three-dot menu > Allow restricted settings. Then return to Accessibility > Installed apps, select Lumaveyra and switch the service on. Android requires this confirmation for some sideloaded apps; Lumaveyra cannot bypass it. Return here afterwards and tap Refresh detected app.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = {
-                    lastApp = prefs.getString("last_app", "Not detected yet") ?: "Not detected yet"
-                }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
+            SectionCard("6. ANDROID DISPLAY INTEGRATION", "LUMAVEYRA no longer uses an Accessibility Service. Device Mode uses Android's explicit Modify System Settings permission for the supported system font-scale control. Android and individual apps decide how fully that setting is honoured.") {
+                Text(if (systemWriteAllowed) "DEVICE MODE  •  SYSTEM SETTINGS ACCESS GRANTED" else "DEVICE MODE  •  PERMISSION NOT YET GRANTED", color = if (systemWriteAllowed) irisGreen else irisAmber, fontWeight = FontWeight.Bold)
+                Text("Supported action: apply your chosen text scale to Android's system font-size setting. Colour filters, per-app typography and forced changes inside third-party apps are not exposed to ordinary apps.")
+                Button(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (systemWriteAllowed) "Review system settings permission" else "Allow supported system settings") }
+                OutlinedButton(onClick = { systemWriteAllowed = Settings.System.canWrite(context) }, modifier = Modifier.fillMaxWidth()) { Text("Check permission status") }
+                Text(if (systemWriteAllowed) "Permission is available. Return to Personal Display Studio and tap Apply text size to Android." else "After granting permission in Android settings, return here and check permission status.", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("7. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
+            SectionCard("7. AI VISION & CLARITY", "The app is prepared to connect to a secure server-side AI service. Provider credentials stay on the server and are never embedded in the APK. Until a backend endpoint is configured, the offline guide remains available.") {
+                Text(if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) "AI CONNECTION  •  BACKEND NOT CONFIGURED" else "AI CONNECTION  •  ENDPOINT CONFIGURED", color = if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) irisAmber else irisGreen, fontWeight = FontWeight.Bold)
+                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask about your visual preferences") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Button(onClick = {
+                    if (aiQuestion.isNotBlank() && !aiBusy) {
+                        val prompt = aiQuestion
+                        aiBusy = true
+                        scope.launch {
+                            aiReply = try {
+                                AiVisionClient.ask(prompt, settings.encode())
+                            } catch (e: Exception) {
+                                "Live AI is not available: ${e.message ?: "connection error"}. Your settings remain saved locally; the offline guide is still available."
+                            }
+                            aiBusy = false
+                            aiQuestion = ""
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank() && !aiBusy && BuildConfig.VISION_AI_ENDPOINT.isNotBlank()) {
+                    Text(if (aiBusy) "Connecting…" else "Ask AI Vision")
+                }
+                Text(if (BuildConfig.VISION_AI_ENDPOINT.isBlank()) "Secure AI backend deployment and endpoint configuration are still required. No live AI result is claimed in this build." else aiReply, color = ink)
+                Text("Offline guidance remains available below. The AI service receives only the question and selected visual profile when you explicitly submit.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            SectionCard("8. BETA TEST CHECKLIST", "Check the new Visual Intelligence release on your Android device.") {
+                Text("• Complete the visual preference assessment and retake it.")
+                Text("• Adjust the controls and confirm the reading preview responds.")
+                Text("• Save a profile, change settings, then reapply the saved profile.")
+                Text("• Grant Modify System Settings and test Android font scaling in other apps.")
+                Text("• Confirm LUMAVEYRA no longer appears in Android Accessibility > Installed apps.")
+                Text("• Test offline guidance; live AI requires the separately deployed secure backend.")
+                Text("• Confirm no third-party app is represented as being universally restyled.")
+            }
+
+, "Use these checks to record what works on your Galaxy S22.") {
                 Text("• Complete the assessment and retake it with different answers.")
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
@@ -474,7 +502,7 @@ private fun offlineAnswer(question: String, s: VisionSettings, recommendation: S
         "contrast" in q || "colour" in q || "color" in q -> "Try the contrast slider one step at a time. Stronger contrast can make edges clearer, but maximum contrast is not comfortable for everyone. Your current level is ${s.contrast}."
         "glare" in q || "bright" in q || "night" in q || "warm" in q -> "The warmth control changes this app's preview only. It does not currently apply a system-wide colour filter or control your phone brightness. You can also test your Samsung Display and Eye comfort shield settings."
         "space" in q || "spacing" in q || "crowd" in q || "clutter" in q -> "Increase spacing gradually and compare how much scrolling you need. Your current spacing level is ${s.spacing}. Saved profiles let you return to a setting you prefer."
-        "whatsapp" in q || "facebook" in q || "hubspot" in q || "other app" in q -> "Android does not let an ordinary app freely redesign every other app. This beta's accessibility service only detects the foreground app package; it does not read or alter its contents."
+        "whatsapp" in q || "facebook" in q || "hubspot" in q || "other app" in q -> "Android does not let an ordinary app freely redesign every other app. LUMAVEYRA changes its own reading experience and can request supported system font scaling with your permission."
         else -> "I can currently offer offline guidance about text size, contrast, glare, warmth, spacing and Android accessibility. Try asking about one of those areas. For personal settings, start with the assessment and adjust the live preview."
     }
 }
