@@ -141,11 +141,17 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var showAssessment by rememberSaveable { mutableStateOf(false) }
     var readerDraft by rememberSaveable { mutableStateOf("") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
+    var aiTextEnhancement by remember { mutableStateOf(prefs.getBoolean("ai_text_enhancement", true)) }
+    var enhancementStrength by remember { mutableIntStateOf(prefs.getInt("ai_text_enhancement_strength", 70).coerceIn(0, 100)) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
     val accent = blue
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
+    LaunchedEffect(aiTextEnhancement, enhancementStrength) {
+        prefs.edit().putBoolean("ai_text_enhancement", aiTextEnhancement)
+            .putInt("ai_text_enhancement_strength", enhancementStrength).apply()
+    }
 
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, (settings.text / 18f).coerceIn(0.8f, 1.8f))) {
     Surface(Modifier.fillMaxSize(), color = pale) {
@@ -333,6 +339,23 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
 
 
             SectionCard("3. AI TEXT CLARITY & FOCUS", "Fine-tune how text is presented in LUMAVEYRA and its adapted reader. These controls improve presentation; they cannot recover detail that is absent from a severely blurred image.") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AI TEXT ENHANCEMENT", color = blue, fontWeight = FontWeight.Bold)
+                        Text("Re-render readable words with clearer typography in the LUMAVEYRA reader.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(aiTextEnhancement, { aiTextEnhancement = it })
+                }
+                Text("Enhancement strength: $enhancementStrength%")
+                Slider(enhancementStrength.toFloat(), { enhancementStrength = it.toInt() }, valueRange = 0f..100f, steps = 19, enabled = aiTextEnhancement)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        aiTextEnhancement = true
+                        enhancementStrength = 70
+                        settings = settings.copy(weightBoost = maxOf(settings.weightBoost, 2), edgeBoost = maxOf(settings.edgeBoost, 2), characterGap = maxOf(settings.characterGap, 1), lineGap = maxOf(settings.lineGap, 2))
+                    }, modifier = Modifier.weight(1f)) { Text("Auto optimise") }
+                    OutlinedButton(onClick = { enhancementStrength = 0 }, modifier = Modifier.weight(1f)) { Text("Original style") }
+                }
                 val edgeBoost = settings.edgeBoost
                 val weightBoost = settings.weightBoost
                 val characterGap = settings.characterGap
@@ -383,7 +406,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         }
                     }
                 }
-                Text("When the accessibility assistant is active, your selected warm, amber or blue tint can be applied as a light, touch-through screen overlay across supported apps. This is not a universal deblurring filter.", style = MaterialTheme.typography.bodySmall)
+                Text("AI profile recommendations choose presentation settings; the text is then re-rendered locally on this device. Stronger weight, spacing and contrast can improve perceived clarity, but this is not pixel deblurring and cannot restore missing character detail. Original and enhanced versions are shown separately so you can compare.", style = MaterialTheme.typography.bodySmall)
             }
 
             SectionCard("4. INTELLIGENT READING MODE", "Paste text or explicitly capture visible text exposed by a supported app. Captured text is processed locally, excludes password fields and stays on this device. Review it before opening the adapted reader.") {
@@ -422,6 +445,19 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         settings.contrast == 1 -> Color(0xFF26364A)
                         else -> Color(0xFF050B14)
                     }
+                    val enhancementAmount = if (aiTextEnhancement) enhancementStrength / 100f else 0f
+                    val enhancedWeightIndex = (settings.weightBoost + (enhancementAmount * (4 - settings.weightBoost))).toInt().coerceIn(0, 4)
+                    val enhancedLetterSpacing = ((settings.tracking * 0.25f) + (settings.characterGap * 0.2f) + (enhancementAmount * settings.edgeBoost * 0.12f)).sp
+                    val enhancedLineHeight = (settings.text + 9 + settings.spacing * 2 + settings.lineGap * 2 + enhancementAmount * 2).sp
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = readerBackground.copy(alpha = 0.82f)),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("ORIGINAL TEXT", color = Color(0xFF087E9A), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                            SelectionContainer { Text(readerDraft, color = readerForeground, fontSize = settings.text.sp, fontWeight = FontWeight.Normal, lineHeight = (settings.text + 7).sp) }
+                        }
+                    }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = readerBackground),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
@@ -431,7 +467,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy((10 + settings.spacing * 2).dp)
                         ) {
                             Text(
-                                "LUMAVEYRA READER",
+                                if (aiTextEnhancement) "AI-ENHANCED TEXT" else "LUMAVEYRA READER • ORIGINAL STYLE",
                                 color = Color(0xFF087E9A),
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelMedium,
@@ -442,9 +478,9 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                                     text = readerDraft,
                                     color = readerForeground,
                                     fontSize = settings.text.sp,
-                                    fontWeight = listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)[settings.weightBoost],
-                                    letterSpacing = ((settings.tracking * 0.25f) + (settings.characterGap * 0.2f)).sp,
-                                    lineHeight = (settings.text + 9 + settings.spacing * 2 + settings.lineGap * 2).sp
+                                    fontWeight = listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)[enhancedWeightIndex],
+                                    letterSpacing = enhancedLetterSpacing,
+                                    lineHeight = enhancedLineHeight
                                 )
                             }
                         }
