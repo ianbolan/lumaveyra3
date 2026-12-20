@@ -105,7 +105,11 @@ export default {
 
     let body: { question?: unknown; preferences?: unknown; answers?: unknown };
     try {
-      body = JSON.parse(raw) as { question?: unknown; preferences?: unknown };
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return json({ error: "The request body must be a JSON object." }, 400);
+      }
+      body = parsed as { question?: unknown; preferences?: unknown; answers?: unknown };
     } catch {
       return json({ error: "Invalid JSON request." }, 400);
     }
