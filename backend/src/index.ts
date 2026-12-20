@@ -9,7 +9,7 @@ interface Env {
   API_LIMITER: RateLimitBinding;
 }
 
-const MODEL = "@cf/qwen/qwen3.8-27b";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_QUESTION_CHARS = 1200;
 const SYSTEM_PROMPT = `You are LUMAVEYRA Guide, an accessibility and reading-comfort assistant.
 Help people explore app-local text size, weight, sharpness/definition, contrast, colour warmth, line spacing, letter spacing and reduced motion.
@@ -17,6 +17,34 @@ Use the user's supplied display preferences only to make suggestions. Offer smal
 Never diagnose an eye condition, interpret symptoms, prescribe treatment, claim to measure eyesight, or replace an optometrist. If the user mentions sudden vision loss, eye pain, flashes, a curtain/shadow, injury, or other urgent symptoms, advise urgent professional medical assessment.
 Be clear that LUMAVEYRA cannot freely redesign other apps or apply unsupported Android-wide changes. Do not claim to have changed settings: explain the user must choose and apply them.
 Do not ask for names, addresses, dates of birth, medical records, or other identifying details. Keep the answer concise, practical, supportive and non-judgemental. If asked unrelated questions, briefly explain your role and steer back to visual accessibility.`;
+
+async function readBoundedBody(request: Request, maxBytes: number): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new RangeError("Request body too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -62,8 +90,16 @@ export default {
       return json({ error: "Too many requests. Please wait a moment and try again." }, 429);
     }
 
-    const raw = await request.text();
-    if (raw.length > 8000) return json({ error: "Request is too large." }, 413);
+    const declaredLength = Number(request.headers.get("content-length") || "0");
+    if (Number.isFinite(declaredLength) && declaredLength > 8000) {
+      return json({ error: "Request is too large." }, 413);
+    }
+    let raw: string;
+    try {
+      raw = await readBoundedBody(request, 8000);
+    } catch {
+      return json({ error: "Request is too large." }, 413);
+    }
 
     let body: { question?: unknown; preferences?: unknown };
     try {
@@ -92,8 +128,9 @@ export default {
             content: `User question: ${question}\nCurrent app-local display preference values: ${preferences}\nGive practical advice only. Do not imply you have changed settings.`,
           },
         ],
-        max_tokens: 320,
+        max_completion_tokens: 320,
         temperature: 0.25,
+        store: false,
       }) as { response?: string; choices?: Array<{ message?: { content?: string } }> };
 
       const answer = typeof result?.response === "string"
