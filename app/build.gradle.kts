@@ -14,8 +14,8 @@ android {
         applicationId = "com.lumaveyra.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.1.1"
+        versionCode = 19
+        versionName = "1.1.2"
     }
 
     buildFeatures { compose = true }
@@ -28,10 +28,10 @@ android {
 }
 
 val visionCoreParts = listOf(
-    file("app/logo-source/vision-core-01.b64"),
-    file("app/logo-source/vision-core-02.b64"),
-    file("app/logo-source/vision-core-03.b64"),
-    file("app/logo-source/vision-core-04.b64")
+    file("logo-source/vision-core-01.b64"),
+    file("logo-source/vision-core-02.b64"),
+    file("logo-source/vision-core-03.b64"),
+    file("logo-source/vision-core-04.b64")
 )
 val generateVisionCoreLogo = tasks.register("generateVisionCoreLogo") {
     inputs.files(visionCoreParts)
