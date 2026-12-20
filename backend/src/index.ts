@@ -143,7 +143,7 @@ export default {
             },
             {
               role: "user",
-              content: "Create the best starting display profile from these responses: " + JSON.stringify(selected) + ". Return JSON only with settings and explanation keys. Example shape: { settings: { text: 19, spacing: 2, contrast: 2, warmth: 0, motion: false, definition: 2, tracking: 1, sharpness: 2 }, explanation: 'Short explanation' }",
+              content: 'Create the best starting display profile from these responses: ' + JSON.stringify(selected) + '. Return JSON only with settings and explanation keys. Example shape: { "settings": { "text": 19, "spacing": 2, "contrast": 2, "warmth": 0, "motion": false, "definition": 2, "tracking": 1, "sharpness": 2 }, "explanation": "Short explanation" }',
             },
           ],
           max_completion_tokens: 400,
