@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">LUMAVEYRA</string>
+    <string name="app_name">LUMAVEYRA Full Beta Test 7 Day</string>
     <string name="accessibility_service_description">Optional LUMAVEYRA screen-reading support. When enabled, this service can inspect text and content descriptions exposed by supported apps for accessibility features. Processing is local to this device; password fields are excluded. Cross-app visual adjustment is experimental and will only be used where content can be handled safely. Availability varies by app and device. You can turn this service off in Android settings at any time.</string>
 </resources>
