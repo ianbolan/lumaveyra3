@@ -145,6 +145,12 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var showAccessibilityDisclosure by rememberSaveable { mutableStateOf(prefs.getBoolean("assistant_requested", false) && !prefs.getBoolean("accessibility_disclosure_accepted", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
     var prescriptionAdjustment by remember { mutableStateOf(prefs.getFloat("generic_vision_adjustment", 0f).coerceIn(-5f, 5f)) }
+    var testerName by remember { mutableStateOf(prefs.getString("beta_tester_name", "") ?: "") }
+    var betaStartedAt by remember { mutableStateOf(prefs.getLong("beta_started_at", 0L)) }
+    var betaFeedback by remember { mutableStateOf(prefs.getString("beta_feedback_draft", "") ?: "") }
+    var betaRating by remember { mutableIntStateOf(prefs.getInt("beta_rating", 0)) }
+    var betaFeedbackSaved by remember { mutableStateOf(prefs.getString("beta_feedback_saved", "") ?: "") }
+    if (betaStartedAt == 0L) { betaStartedAt = System.currentTimeMillis(); prefs.edit().putLong("beta_started_at", betaStartedAt).apply() }
     val accent = blue
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
@@ -557,6 +563,34 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("• Try all Text Clarity controls and compare the live sample.")
                 Text("• Check that passwords and private screen text are not captured or uploaded.")
                 Text("• Compare LUMAVEYRA’s preview with WhatsApp, Facebook and Chrome. Cross-app rendering is experimental and must never obstruct controls, links, typing or scrolling.")
+            }
+            SectionCard("9. FULL BETA TEST • 7 DAYS", "This installation keeps its own seven-day test period and feedback on this device. Install the same APK on each tester’s phone and enter a different tester name so feedback stays separate.") {
+                val elapsedDays = ((System.currentTimeMillis() - betaStartedAt).coerceAtLeast(0L) / 86400000L).toInt() + 1
+                val daysRemaining = (7 - elapsedDays).coerceAtLeast(0)
+                Text("TEST DAY $elapsedDays OF 7", color = blue, fontWeight = FontWeight.Bold)
+                Text(if (daysRemaining > 0) "$daysRemaining days remaining in this device’s beta period." else "The seven-day test period has ended. You can still review and save your feedback.")
+                OutlinedTextField(value = testerName, onValueChange = { testerName = it; prefs.edit().putString("beta_tester_name", it).apply() }, label = { Text("Tester name (e.g. Ian or Faye)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Overall experience")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..5).forEach { score ->
+                        OutlinedButton(onClick = { betaRating = score; prefs.edit().putInt("beta_rating", score).apply() }) { Text(if (betaRating == score) "★ $score" else "$score") }
+                    }
+                }
+                OutlinedTextField(value = betaFeedback, onValueChange = { betaFeedback = it; prefs.edit().putString("beta_feedback_draft", it).apply() }, label = { Text("What worked well? What was unclear, uncomfortable or broken? Which apps did you test?") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+                Button(onClick = {
+                    val stamp = java.text.SimpleDateFormat("dd MMM yyyy HH:mm", java.util.Locale.UK).format(java.util.Date())
+                    val scoreText = if (betaRating == 0) "Not rated" else betaRating.toString()
+                    val entry = "[$stamp] Tester: " + testerName.ifBlank { "Unnamed" } + " | Day $elapsedDays/7 | Rating: $scoreText/5\n" + betaFeedback
+                    betaFeedbackSaved = if (betaFeedbackSaved.isBlank()) entry else betaFeedbackSaved + "\n\n" + entry
+                    prefs.edit().putString("beta_feedback_saved", betaFeedbackSaved).putString("beta_feedback_draft", "").apply()
+                    betaFeedback = ""
+                }, modifier = Modifier.fillMaxWidth(), enabled = betaFeedback.isNotBlank()) { Text("Save this feedback on this phone") }
+                if (betaFeedbackSaved.isNotBlank()) {
+                    Text("Saved feedback is stored locally on this device. It is not automatically sent to us.", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { (context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("LUMAVEYRA beta feedback", betaFeedbackSaved)) }, modifier = Modifier.fillMaxWidth()) { Text("Copy saved feedback to share") }
+                }
+                Text("Test the same features independently on each phone: clarity slider, text size, contrast, character spacing, line spacing, profiles and Android accessibility behaviour. Record any flicker, misplaced text, blocked buttons, typing or scrolling problems immediately and switch the accessibility service off if it interferes with another app.", style = MaterialTheme.typography.bodySmall)
+                Text("LUMAVEYRA is a screen-clarity and visual-comfort tool, not a glasses replacement, medical device, eyesight test or substitute for prescribed eyewear or professional eye care.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFD28A))
             }
             Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF00D9FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Your visual preferences and profiles are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FB2C8))
