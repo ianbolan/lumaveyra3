@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -55,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
@@ -298,15 +301,56 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     Text("Plus  +", color = ink)
                 }
                 Slider(value = prescriptionAdjustment, onValueChange = { prescriptionAdjustment = it }, valueRange = -5f..5f, steps = 39)
-                val sampleScale = (1f + kotlin.math.abs(prescriptionAdjustment) * 0.055f).coerceIn(1f, 1.28f)
-                val sampleWeight = if (kotlin.math.abs(prescriptionAdjustment) >= 2.5f) FontWeight.SemiBold else FontWeight.Normal
+                val blurRadiusPx = if (prescriptionAdjustment < 0f) kotlin.math.abs(prescriptionAdjustment) * 0.48f else 0f
+                val clarityLevel = (prescriptionAdjustment / 5f).coerceIn(0f, 1f)
+                val softnessLevel = (-prescriptionAdjustment / 5f).coerceIn(0f, 1f)
+                val sampleInk = when {
+                    prescriptionAdjustment > 0f -> Color(
+                        red = (16f * (1f - clarityLevel)).toInt().coerceIn(0, 16) / 255f,
+                        green = (24f * (1f - clarityLevel)).toInt().coerceIn(0, 24) / 255f,
+                        blue = (32f * (1f - clarityLevel)).toInt().coerceIn(0, 32) / 255f
+                    )
+                    prescriptionAdjustment < 0f -> Color(0xFF101820).copy(alpha = 1f - softnessLevel * 0.28f)
+                    else -> Color(0xFF101820)
+                }
+                val edgeWeight = when {
+                    prescriptionAdjustment >= 3f -> FontWeight.Medium
+                    prescriptionAdjustment <= -3f -> FontWeight.Light
+                    else -> FontWeight.Normal
+                }
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F9FD))) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("LIVE SAMPLE • ADJUSTS WITH THE SLIDER", color = Color(0xFF087E9A), fontWeight = FontWeight.Bold)
-                        Text("The quick brown fox jumps over the lazy dog. Clear, comfortable text can make everyday reading easier.", color = Color(0xFF101820), fontSize = (18f * sampleScale).sp, fontWeight = sampleWeight, letterSpacing = (kotlin.math.abs(prescriptionAdjustment) * 0.12f).sp, lineHeight = (27f * sampleScale).sp)
+                        Text("LIVE FOCUS SIMULATION • ADJUSTS WITH THE SLIDER", color = Color(0xFF087E9A), fontWeight = FontWeight.Bold)
+                        Text(
+                            "The quick brown fox jumps over the lazy dog. Clear, comfortable text can make everyday reading easier.",
+                            modifier = Modifier.graphicsLayer {
+                                renderEffect = if (Build.VERSION.SDK_INT >= 31 && blurRadiusPx > 0f) {
+                                    android.graphics.RenderEffect.createBlurEffect(
+                                        blurRadiusPx, blurRadiusPx, android.graphics.Shader.TileMode.DECAL
+                                    ).asComposeRenderEffect()
+                                } else null
+                            },
+                            color = sampleInk,
+                            fontSize = 20.sp,
+                            fontWeight = edgeWeight,
+                            letterSpacing = (clarityLevel * 0.28f - softnessLevel * 0.08f).sp,
+                            lineHeight = 30.sp
+                        )
+                        Text(
+                            when {
+                                prescriptionAdjustment <= -3f -> "SOFTER FOCUS  •  simulated optical defocus"
+                                prescriptionAdjustment >= 3f -> "ENHANCED DEFINITION  •  stronger edge contrast and separation"
+                                prescriptionAdjustment > 0f -> "GENTLE CLARITY  •  increased contrast and character separation"
+                                prescriptionAdjustment < 0f -> "GENTLE SOFTENING  •  simulated loss of focus"
+                                else -> "ORIGINAL FOCUS  •  neutral rendering"
+                            },
+                            color = Color(0xFF42516A),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
-                Text("This generic control changes the sample’s size, weight and spacing to help find a comfortable presentation. It does not reproduce or correct the optics of glasses, and it cannot make every other app’s text change.", style = MaterialTheme.typography.bodySmall)
+                Text("Minus now applies a real blur effect to this LUMAVEYRA preview (Android 12 and newer); plus increases text contrast and character separation. This is a visual focus simulation, not a measurement or correction of eyesight. Android does not let an ordinary app rewrite the native text in every other app, so background enhancement remains limited to supported experiences.", style = MaterialTheme.typography.bodySmall)
                 Text("Text size: ${settings.text} sp")
                 Slider(settings.text.toFloat(), { settings = settings.copy(text = it.toInt()) }, valueRange = 14f..30f)
                 Text("Line and content spacing: ${settings.spacing}")
