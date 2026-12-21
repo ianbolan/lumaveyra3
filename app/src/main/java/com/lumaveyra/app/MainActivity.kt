@@ -144,7 +144,8 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var aiTextEnhancement by remember { mutableStateOf(prefs.getBoolean("ai_text_enhancement", true)) }
     var liveOverlayEnabled by remember { mutableStateOf(prefs.getBoolean("live_text_overlay", false)) }
     var enhancementStrength by remember { mutableIntStateOf(prefs.getInt("ai_text_enhancement_strength", 70).coerceIn(0, 100)) }
-    var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false)) }
+    var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false) && prefs.getBoolean("accessibility_disclosure_accepted", false)) }
+    var showAccessibilityDisclosure by rememberSaveable { mutableStateOf(prefs.getBoolean("assistant_requested", false) && !prefs.getBoolean("accessibility_disclosure_accepted", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
     val accent = blue
 
@@ -575,16 +576,54 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("Text observation: local only • no screen words uploaded", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("I want to enable the Android service", Modifier.weight(1f))
-                    Switch(assistantEnabled, {
-                        assistantEnabled = it
-                        prefs.edit().putBoolean("assistant_requested", it).apply()
+                    Switch(assistantEnabled, { enabled ->
+                        if (enabled) {
+                            if (prefs.getBoolean("accessibility_disclosure_accepted", false)) {
+                                assistantEnabled = true
+                                prefs.edit().putBoolean("assistant_requested", true).apply()
+                            } else {
+                                showAccessibilityDisclosure = true
+                            }
+                        } else {
+                            assistantEnabled = false
+                            prefs.edit().putBoolean("assistant_requested", false).apply()
+                        }
                     })
                 }
-                Button(onClick = onOpenAccessibility, modifier = Modifier.fillMaxWidth()) { Text("Open Android accessibility settings") }
+                Button(onClick = {
+                    if (prefs.getBoolean("accessibility_disclosure_accepted", false)) onOpenAccessibility()
+                    else showAccessibilityDisclosure = true
+                }, modifier = Modifier.fillMaxWidth()) { Text("Review disclosure and open Android settings") }
                 Text("On Samsung phones, if Android says “Restricted setting”, first open Settings > Apps > Lumaveyra > three-dot menu > Allow restricted settings. Then return to Accessibility > Installed apps, select Lumaveyra and switch the service on. Android requires this confirmation for some sideloaded apps; Lumaveyra cannot bypass it. Return here afterwards and tap Refresh detected app.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
                     lastApp = prefs.getString("last_app", "Not detected yet") ?: "Not detected yet"
                 }, modifier = Modifier.fillMaxWidth()) { Text("Refresh detected app") }
+            }
+
+            if (showAccessibilityDisclosure) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showAccessibilityDisclosure = false },
+                    title = { Text("Before enabling reading support") },
+                    text = {
+                        Text("LUMAVEYRA's optional Android accessibility service can inspect text and content descriptions that other apps expose on the screen while the service is enabled. It uses this information to identify available text and, when you turn on the Live Text Panel, show a separate locally formatted reading view. Screen text is processed on this device and is not sent to LUMAVEYRA's AI service or uploaded by this feature. Password fields are excluded. Some apps expose little or no readable text, so support varies. Android may show additional system permission screens. You can switch the service off at any time in Android Accessibility settings. Do you want to continue?")
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            prefs.edit().putBoolean("accessibility_disclosure_accepted", true)
+                                .putBoolean("assistant_requested", true).apply()
+                            assistantEnabled = true
+                            showAccessibilityDisclosure = false
+                            onOpenAccessibility()
+                        }) { Text("I understand — continue") }
+                    },
+                    dismissButton = {
+                        OutlinedButton(onClick = {
+                            prefs.edit().putBoolean("assistant_requested", false).apply()
+                            assistantEnabled = false
+                            showAccessibilityDisclosure = false
+                        }) { Text("Not now") }
+                    }
+                )
             }
 
             SectionCard("8. Beta test checklist", "Use these checks to record what works on your Galaxy S22.") {
