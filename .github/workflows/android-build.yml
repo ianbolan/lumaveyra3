@@ -57,3 +57,5 @@ jobs:
           command: deploy --dry-run
 
 # Build verification trigger for the latest LUMAVEYRA beta changes.
+
+# Rebuild after the AI clarity focus-simulation update.
