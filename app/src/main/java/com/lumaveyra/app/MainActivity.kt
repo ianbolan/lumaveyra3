@@ -133,22 +133,19 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var recommendation by remember { mutableStateOf(prefs.getString("recommendation", "Complete the assessment to receive a starting recommendation.") ?: "") }
     var profileName by rememberSaveable { mutableStateOf("") }
     var savedProfile by remember { mutableStateOf(prefs.getString("custom_profile", null)) }
-    var aiQuestion by rememberSaveable { mutableStateOf("") }
-    var aiReply by remember { mutableStateOf(if (BuildConfig.AI_BASE_URL.isBlank()) "Offline guidance is ready. Connect the Cloudflare backend URL in the build configuration to enable live AI." else "LUMAVEYRA Guide is connected to the AI service. Ask about reading comfort, contrast, spacing or your display settings.") }
-    var aiBusy by remember { mutableStateOf(false) }
     var profileAiBusy by remember { mutableStateOf(false) }
     val aiScope = rememberCoroutineScope()
     var showAssessment by rememberSaveable { mutableStateOf(false) }
-    var readerDraft by rememberSaveable { mutableStateOf("") }
-    var readerOpen by rememberSaveable { mutableStateOf(false) }
     var aiTextEnhancement by remember { mutableStateOf(prefs.getBoolean("ai_text_enhancement", true)) }
     var enhancementStrength by remember { mutableIntStateOf(prefs.getInt("ai_text_enhancement_strength", 70).coerceIn(0, 100)) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false) && prefs.getBoolean("accessibility_disclosure_accepted", false)) }
     var showAccessibilityDisclosure by rememberSaveable { mutableStateOf(prefs.getBoolean("assistant_requested", false) && !prefs.getBoolean("accessibility_disclosure_accepted", false)) }
     var androidApplyStatus by remember { mutableStateOf("Android-wide text size has not been applied yet.") }
+    var prescriptionAdjustment by remember { mutableStateOf(prefs.getFloat("generic_vision_adjustment", 0f).coerceIn(-5f, 5f)) }
     val accent = blue
 
     LaunchedEffect(settings) { prefs.edit().putString("settings", settings.encode()).apply() }
+    LaunchedEffect(prescriptionAdjustment) { prefs.edit().putFloat("generic_vision_adjustment", prescriptionAdjustment).apply() }
     LaunchedEffect(aiTextEnhancement, enhancementStrength) {
         prefs.edit().putBoolean("ai_text_enhancement", aiTextEnhancement)
             .putInt("ai_text_enhancement_strength", enhancementStrength).apply()
@@ -292,7 +289,24 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("2. PERSONAL DISPLAY STUDIO", "Tune the visual signal with fine control over size, spacing, contrast, warmth, character definition and edge clarity.") {
+            SectionCard("2. PERSONAL DISPLAY STUDIO", "Personalise how sample text is presented. Your generic vision adjustment is a comfort control, not an optical prescription.") {
+                Text("GENERIC VISION ADJUSTMENT", color = blue, fontWeight = FontWeight.Bold)
+                Text("Move towards minus or plus and watch the sample change immediately.")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("−  Minus", color = ink)
+                    Text("${if (prescriptionAdjustment > 0f) "+" else ""}${"%.2f".format(prescriptionAdjustment)}", color = blue, fontWeight = FontWeight.Bold)
+                    Text("Plus  +", color = ink)
+                }
+                Slider(value = prescriptionAdjustment, onValueChange = { prescriptionAdjustment = it }, valueRange = -5f..5f, steps = 39)
+                val sampleScale = (1f + kotlin.math.abs(prescriptionAdjustment) * 0.055f).coerceIn(1f, 1.28f)
+                val sampleWeight = if (kotlin.math.abs(prescriptionAdjustment) >= 2.5f) FontWeight.SemiBold else FontWeight.Normal
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F9FD))) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("LIVE SAMPLE • ADJUSTS WITH THE SLIDER", color = Color(0xFF087E9A), fontWeight = FontWeight.Bold)
+                        Text("The quick brown fox jumps over the lazy dog. Clear, comfortable text can make everyday reading easier.", color = Color(0xFF101820), fontSize = (18f * sampleScale).sp, fontWeight = sampleWeight, letterSpacing = (kotlin.math.abs(prescriptionAdjustment) * 0.12f).sp, lineHeight = (27f * sampleScale).sp)
+                    }
+                }
+                Text("This generic control changes the sample’s size, weight and spacing to help find a comfortable presentation. It does not reproduce or correct the optics of glasses, and it cannot make every other app’s text change.", style = MaterialTheme.typography.bodySmall)
                 Text("Text size: ${settings.text} sp")
                 Slider(settings.text.toFloat(), { settings = settings.copy(text = it.toInt()) }, valueRange = 14f..30f)
                 Text("Line and content spacing: ${settings.spacing}")
@@ -410,91 +424,6 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("AI profile recommendations choose presentation settings; the text is then re-rendered locally on this device. Stronger weight, spacing and contrast can improve perceived clarity, but this is not pixel deblurring and cannot restore missing character detail. Original and enhanced versions are shown separately so you can compare.", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("4. INTELLIGENT READING MODE", "Paste text or explicitly capture visible text exposed by a supported app. Captured text is processed locally, excludes password fields and stays on this device. Review it before opening the adapted reader.") {
-                OutlinedTextField(
-                    value = readerDraft,
-                    onValueChange = { readerDraft = it },
-                    label = { Text("Paste or type text to read") },
-                    placeholder = { Text("Add an article extract, message or other text…") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 4,
-                    maxLines = 8
-                )
-                OutlinedButton(onClick = {
-                    prefs.edit().putBoolean("reader_capture_request", true)
-                        .putString("reader_capture_status", "Capture requested. Return to the app you want to read, then come back and load the captured text.")
-                        .apply()
-                }, modifier = Modifier.fillMaxWidth()) { Text("Capture visible text from another app") }
-                OutlinedButton(onClick = {
-                    val captured = prefs.getString("reader_snapshot", "").orEmpty()
-                    if (captured.isNotBlank()) readerDraft = captured
-                }, modifier = Modifier.fillMaxWidth()) { Text("Load captured text into reader") }
-                Text(prefs.getString("reader_capture_status", "Capture is manual and only starts when you press the button above.") ?: "", style = MaterialTheme.typography.bodySmall)
-                Button(
-                    onClick = { readerOpen = readerDraft.isNotBlank() },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = readerDraft.isNotBlank()
-                ) { Text("Open reading view") }
-                if (readerOpen && readerDraft.isNotBlank()) {
-                    val readerBackground = when {
-                        settings.warmth >= 50 -> Color(0xFFFFF0D5)
-                        settings.contrast >= 2 -> Color.White
-                        else -> Color(0xFFEAF0F8)
-                    }
-                    val readerForeground = when {
-                        settings.contrast == 0 -> Color(0xFF536174)
-                        settings.contrast == 1 -> Color(0xFF26364A)
-                        else -> Color(0xFF050B14)
-                    }
-                    val enhancementAmount = if (aiTextEnhancement) enhancementStrength / 100f else 0f
-                    val enhancedWeightIndex = (settings.weightBoost + (enhancementAmount * (4 - settings.weightBoost))).toInt().coerceIn(0, 4)
-                    val enhancedLetterSpacing = ((settings.tracking * 0.25f) + (settings.characterGap * 0.2f) + (enhancementAmount * settings.edgeBoost * 0.12f)).sp
-                    val enhancedLineHeight = (settings.text + 9 + settings.spacing * 2 + settings.lineGap * 2 + enhancementAmount * 2).sp
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = readerBackground.copy(alpha = 0.82f)),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("ORIGINAL TEXT", color = Color(0xFF087E9A), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                            SelectionContainer { Text(readerDraft, color = readerForeground, fontSize = settings.text.sp, fontWeight = FontWeight.Normal, lineHeight = (settings.text + 7).sp) }
-                        }
-                    }
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = readerBackground),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding((18 + settings.spacing * 3).dp),
-                            verticalArrangement = Arrangement.spacedBy((10 + settings.spacing * 2).dp)
-                        ) {
-                            Text(
-                                if (aiTextEnhancement) "AI-ENHANCED TEXT" else "LUMAVEYRA READER • ORIGINAL STYLE",
-                                color = Color(0xFF087E9A),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelMedium,
-                                letterSpacing = 1.5.sp
-                            )
-                            SelectionContainer {
-                                Text(
-                                    text = readerDraft,
-                                    color = readerForeground,
-                                    fontSize = settings.text.sp,
-                                    fontWeight = listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)[enhancedWeightIndex],
-                                    letterSpacing = enhancedLetterSpacing,
-                                    lineHeight = enhancedLineHeight
-                                )
-                            }
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { readerOpen = false },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Close reading view") }
-                } else {
-                    Text("Your reading view will use the settings currently selected in Personal Display Studio.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-
             SectionCard("5. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
                 OutlinedTextField(profileName, { profileName = it }, label = { Text("Profile name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
@@ -520,43 +449,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("6. LUMAVEYRA GUIDE", "AI-powered reading-comfort guidance through the LUMAVEYRA Cloudflare backend, with offline fallback when the service is unavailable.") {
-                Text(
-                    if (BuildConfig.AI_BASE_URL.isBlank()) "GUIDANCE ENGINE  •  OFFLINE MODE"
-                    else if (aiBusy) "GUIDANCE ENGINE  •  CONNECTING"
-                    else "GUIDANCE ENGINE  •  CLOUDFLARE AI",
-                    color = blue,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("Only your question and current LUMAVEYRA display preference values are sent. Screen contents and saved profiles are not uploaded.", color = ink, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(aiQuestion, { aiQuestion = it }, label = { Text("Ask Lumaveyra Guide") }, modifier = Modifier.fillMaxWidth(), enabled = !aiBusy)
-                Button(onClick = {
-                    val question = aiQuestion.trim()
-                    if (question.isNotBlank()) {
-                        aiQuestion = ""
-                        if (BuildConfig.AI_BASE_URL.isBlank()) {
-                            aiReply = offlineAnswer(question, settings, recommendation)
-                        } else {
-                            aiBusy = true
-                            aiReply = "Connecting to LUMAVEYRA AI…"
-                            aiScope.launch {
-                                try {
-                                    aiReply = AiClient.ask(BuildConfig.AI_BASE_URL, question, settings.encode())
-                                } catch (_: Exception) {
-                                    aiReply = "Live AI is temporarily unavailable. Your settings have not been changed.\n\nOffline guidance: " + offlineAnswer(question, settings, recommendation)
-                                } finally {
-                                    aiBusy = false
-                                }
-                            }
-                        }
-                    }
-                }, modifier = Modifier.fillMaxWidth(), enabled = aiQuestion.isNotBlank() && !aiBusy) {
-                    Text(if (aiBusy) "Thinking…" else "Ask guide")
-                }
-                Text(aiReply, color = ink)
-            }
-
-            SectionCard("7. Android accessibility assistant", "When enabled, LUMAVEYRA reads supported visible text locally to assess text availability for its adaptive reader. It never stores or uploads the words it sees, and it ignores password fields.") {
+            SectionCard("6. Android accessibility support", "Optional quiet accessibility service. Android exposes text from some apps, but does not allow LUMAVEYRA to rewrite every app’s native text.") {
                 Text("Last detected app: $lastApp", color = ink)
                 Text("Visible text nodes detected: " + prefs.getInt("visible_text_nodes", 0), color = ink)
                 Text("Text observation: local only • no screen words uploaded", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.bodySmall)
@@ -617,9 +510,8 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
                 Text("• Enable the accessibility service and switch between supported apps; check local text-node detection.")
-                Text("• Try all Text Clarity controls and compare the live sample and reader view.")
+                Text("• Try all Text Clarity controls and compare the live sample.")
                 Text("• Check that passwords and private screen text are not captured or uploaded.")
-                Text("• Try the guide with questions about text size, glare, contrast and spacing.")
                 Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
             }
             Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF00D9FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
