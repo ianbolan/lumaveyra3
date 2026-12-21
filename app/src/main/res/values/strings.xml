@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">LUMAVEYRA</string>
-    <string name="accessibility_service_description">Optional LUMAVEYRA reading support. On supported screens, this service can read text exposed through Android accessibility, then display a separate locally formatted reading panel. Screen text is processed on this device and is not sent to the LUMAVEYRA AI service. It ignores password fields. Availability varies by app and device. You can turn this service off in Android settings at any time.</string>
+    <string name="accessibility_service_description">Optional LUMAVEYRA screen-reading support. When enabled, this service can inspect text and content descriptions exposed by supported apps for accessibility features. Processing is local to this device; password fields are excluded. Cross-app visual adjustment is experimental and will only be used where content can be handled safely. Availability varies by app and device. You can turn this service off in Android settings at any time.</string>
 </resources>
