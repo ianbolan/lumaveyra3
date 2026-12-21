@@ -397,11 +397,11 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
             }
 
 
-            SectionCard("3. AI TEXT CLARITY & FOCUS", "Fine-tune how text is presented in LUMAVEYRA and its adapted reader. These controls improve presentation; they cannot recover detail that is absent from a severely blurred image.") {
+            SectionCard("3. AI TEXT CLARITY & FOCUS", "Personalise text presentation to make digital content more comfortable and easier to distinguish. LUMAVEYRA is not a glasses replacement, medical device, eyesight test or substitute for prescribed eyewear or professional eye care.") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("AI TEXT ENHANCEMENT", color = blue, fontWeight = FontWeight.Bold)
-                        Text("Re-render readable words with clearer typography in the LUMAVEYRA reader.", style = MaterialTheme.typography.bodySmall)
+                        Text("Locally re-render supported text with adjustable definition, weight, spacing and contrast. Cross-app support is being developed carefully within Android limits.", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(aiTextEnhancement, { aiTextEnhancement = it })
                 }
@@ -465,7 +465,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                         }
                     }
                 }
-                Text("AI profile recommendations choose presentation settings; the text is then re-rendered locally on this device. Stronger weight, spacing and contrast can improve perceived clarity, but this is not pixel deblurring and cannot restore missing character detail. Original and enhanced versions are shown separately so you can compare.", style = MaterialTheme.typography.bodySmall)
+                Text("LUMAVEYRA aims to improve perceived screen clarity beyond the standard options Android exposes, using personal display preferences and locally rendered text where supported. It cannot restore missing image detail, correct eyesight or replace glasses. It is not a medical device, diagnosis, eye test or substitute for prescribed eyewear or professional eye care.", style = MaterialTheme.typography.bodySmall)
             }
 
             SectionCard("5. PERSONAL VISION PROFILES", "Save your current settings under a name. The saved profile remains on this device.") {
@@ -493,10 +493,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 }
             }
 
-            SectionCard("6. Android accessibility support", "Optional quiet accessibility service. Android exposes text from some apps, but does not allow LUMAVEYRA to rewrite every app’s native text.") {
+            SectionCard("6. Android accessibility support", "Optional, user-enabled background support. LUMAVEYRA will only apply cross-app visual adjustments where Android exposes enough information to do so safely. If text position, background or interaction cannot be handled reliably, it will leave that content unchanged.") {
                 Text("Last detected app: $lastApp", color = ink)
                 Text("Visible text nodes detected: " + prefs.getInt("visible_text_nodes", 0), color = ink)
-                Text("Text observation: local only • no screen words uploaded", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.bodySmall)
+                Text("Privacy-first design: processing stays on this device; no screen text is sent to LUMAVEYRA AI by this accessibility feature.", color = Color(0xFF9AF4FF), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("I want to enable the Android service", Modifier.weight(1f))
                     Switch(assistantEnabled, { enabled ->
@@ -528,7 +528,7 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     onDismissRequest = { showAccessibilityDisclosure = false },
                     title = { Text("Before enabling reading support") },
                     text = {
-                        Text("LUMAVEYRA's optional Android accessibility service can inspect text and content descriptions that other apps expose on the screen while the service is enabled. It uses this information to identify available text and, when you turn on the Live Text Panel, show a separate locally formatted reading view. Screen text is processed on this device and is not sent to LUMAVEYRA's AI service or uploaded by this feature. Password fields are excluded. Some apps expose little or no readable text, so support varies. Android may show additional system permission screens. You can switch the service off at any time in Android Accessibility settings. Do you want to continue?")
+                        Text("LUMAVEYRA’s optional Android accessibility service can inspect text and content descriptions that supported apps expose while the service is enabled. Future cross-app visual adjustments may use carefully positioned accessibility overlays, but only where they can be aligned without obscuring controls or disrupting interaction. Some apps expose incomplete or no readable text, so support will vary and unsupported content will be left unchanged. Password fields are excluded. Screen text is processed locally and is not sent to LUMAVEYRA AI by this feature. You remain in control and can switch the service off at any time in Android Accessibility settings. LUMAVEYRA is not a glasses replacement or medical device and does not replace prescribed eyewear or professional eye care. Do you want to continue?")
                     },
                     confirmButton = {
                         Button(onClick = {
@@ -553,10 +553,10 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                 Text("• Complete the assessment and retake it with different answers.")
                 Text("• Change every slider and confirm the preview visibly changes.")
                 Text("• Save a profile, change settings, then apply the saved profile.")
-                Text("• Enable the accessibility service and switch between supported apps; check local text-node detection.")
+                Text("• Enable the accessibility service and switch between supported apps; verify that unsupported screens remain untouched and no controls are covered.")
                 Text("• Try all Text Clarity controls and compare the live sample.")
                 Text("• Check that passwords and private screen text are not captured or uploaded.")
-                Text("• Compare Lumaveyra’s preview with WhatsApp, Facebook and HubSpot. This beta does not claim to rewrite those apps’ interfaces.")
+                Text("• Compare LUMAVEYRA’s preview with WhatsApp, Facebook and Chrome. Cross-app rendering is experimental and must never obstruct controls, links, typing or scrolling.")
             }
             Text("LUMAVEYRA  •  LUMANATE YOUR VISION", color = Color(0xFF00D9FF), fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Your visual preferences and profiles are stored locally on this device.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9FB2C8))
