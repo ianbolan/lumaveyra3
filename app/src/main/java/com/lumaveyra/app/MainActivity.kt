@@ -142,7 +142,6 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
     var readerDraft by rememberSaveable { mutableStateOf("") }
     var readerOpen by rememberSaveable { mutableStateOf(false) }
     var aiTextEnhancement by remember { mutableStateOf(prefs.getBoolean("ai_text_enhancement", true)) }
-    var liveOverlayEnabled by remember { mutableStateOf(prefs.getBoolean("live_text_overlay", false)) }
     var enhancementStrength by remember { mutableIntStateOf(prefs.getInt("ai_text_enhancement_strength", 70).coerceIn(0, 100)) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_requested", false) && prefs.getBoolean("accessibility_disclosure_accepted", false)) }
     var showAccessibilityDisclosure by rememberSaveable { mutableStateOf(prefs.getBoolean("assistant_requested", false) && !prefs.getBoolean("accessibility_disclosure_accepted", false)) }
@@ -349,19 +348,6 @@ private fun LumaveyraApp(context: Context, onOpenAccessibility: () -> Unit) {
                     Switch(aiTextEnhancement, { aiTextEnhancement = it })
                 }
                 Text("Enhancement strength: $enhancementStrength%")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Show enhanced text over other apps")
-                        Text("Displays a live, locally re-rendered text panel over supported apps. It does not replace original app text.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(
-                        checked = liveOverlayEnabled,
-                        onCheckedChange = { enabled ->
-                            liveOverlayEnabled = enabled
-                            prefs.edit().putBoolean("live_text_overlay", enabled).apply()
-                        }
-                    )
-                }
                 Slider(enhancementStrength.toFloat(), { enhancementStrength = it.toInt() }, valueRange = 0f..100f, steps = 19, enabled = aiTextEnhancement)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
